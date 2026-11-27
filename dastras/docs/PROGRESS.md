@@ -7,7 +7,7 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Monorepo, infra, scaffolding, audit | **Done**, except live DB/Redis health (waiting on Neon + Upstash URLs) |
-| 1 | Schema, state machines, ledger, fees | Not started |
+| 1 | Schema, state machines, ledger, fees | **Code + pure tests done (41 green)**; 107 DB tests written, waiting for `DATABASE_URL_TEST` |
 | 2 | Auth (OTP), onboarding, profiles, shell | Not started |
 | 3 | Post, browse, task page, Q&A, masking | Not started |
 | 4 | Offers, ranking, Top Offer | Not started |
@@ -45,6 +45,16 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 9. Offer message is required (S21).
 10. Price increases: limited by count (3), not by a rupee cap.
 11. The banned payment word is caught by an ESLint rule (`eslint.config.mjs`) and an e2e assertion; the guards spell it with a character class so they don't contain it.
+12. **§16.3 hold** lives in its own `payment_holds` table (one row per task); the ledger stays the money truth.
+13. **Payments and payouts** also go through state machines (`PaymentMachine`, `PayoutMachine`), so the single-status-writer rule covers them too. `test/status-writes.test.ts` scans `src/` for writes to any machine table outside `core/state`.
+14. Transition errors: unknown (from, event) → `ILLEGAL_TRANSITION` 409; right event but wrong person/role → `FORBIDDEN` 403.
+15. **Repeat rate / rebook fee** apply when the task has `is_rebooking = true` (created by the rebooking flow), not to any repeat pairing through a public post.
+16. A Tasker with no finished assignments gets completion rating 1.0 for tier purposes (newcomers aren't blocked); ranking (Phase 4) uses the 0.9 prior instead.
+17. **Dispute split**: connection fee → `revenue:connection` when the Tasker gets anything; on a full refund it is refunded as credit too.
+18. **MockWallet** runs inside the caller's DB transaction, so a failed accept rolls the charge back. Its balance is `SUM(mock_wallet_txns)`; no balance column. Seed users get Rs 100,000.
+19. Price-increase service fee is taken at release (release charges the locked rate on the whole held amount), which equals "fee on the increase at the locked rate".
+20. Ledger sum-to-zero is enforced twice: in `ledger.post()` and by a deferred DB constraint trigger at COMMIT. UPDATE/DELETE on ledger tables are blocked by triggers.
+21. Tasks store masked public text in `title/details` and originals in `*_original` (same for offers, questions, messages).
 
 ## Known gaps
 

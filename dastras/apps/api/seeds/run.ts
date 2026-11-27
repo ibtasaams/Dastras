@@ -1,8 +1,8 @@
 /**
  * Seed runner (pnpm db:seed). Idempotent: safe to run repeatedly.
- * Phase 1 adds fee_rules v1, categories and demo users.
  */
-import pg from 'pg';
+import { createDb, createPool } from '../src/db/client';
+import { seedAll } from '../src/db/seed';
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -10,12 +10,12 @@ async function main(): Promise<void> {
     console.error('DATABASE_URL is not set. Copy apps/api/.env.example to apps/api/.env.');
     process.exit(1);
   }
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
+  const db = createDb(createPool(url, 2));
   try {
-    console.log('seed: nothing to seed yet (Phase 1 adds fee_rules, categories and demo users)');
+    const { categories, users } = await seedAll(db);
+    console.log(`seed: fee_rules v1, ${categories.size} categories, ${users.size} demo users (wallets funded)`);
   } finally {
-    await client.end();
+    await db.destroy();
   }
 }
 
