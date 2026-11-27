@@ -96,6 +96,7 @@ export function SiteHeader() {
                   type="button"
                   onClick={() => setMenu((v) => !v)}
                   aria-haspopup="menu"
+                  aria-label={`Account menu for ${name}`}
                   aria-expanded={menu}
                   className="flex items-center gap-2 rounded-full p-1 pe-3 hover:bg-brand-50"
                 >

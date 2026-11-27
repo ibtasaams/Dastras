@@ -139,7 +139,8 @@ export function authRouter(ctx: Ctx): Router {
         };
         res.json(body);
       } catch (err) {
-        clearCookie(res);
+        // On a concurrent-refresh race, keep the cookie: the winning request already set a new one.
+        if (!(err instanceof DomainError && err.code === 'REFRESH_RACE')) clearCookie(res);
         throw err;
       }
     }),

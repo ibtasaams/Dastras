@@ -11,7 +11,8 @@ const EnvSchema = z.object({
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required (Neon or local Postgres)'),
   DATABASE_URL_TEST: z.string().optional(),
-  REDIS_URL: z.string().min(1, 'REDIS_URL is required (Upstash rediss:// or local redis://)'),
+  /** Empty in development → in-memory KV (single process). Required in production. */
+  REDIS_URL: z.string().default(''),
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-change-me'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-change-me'),
   OTP_TEST_MODE: bool,
@@ -34,6 +35,9 @@ export function env(): Env {
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)
       .join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}\nSee apps/api/.env.example`);
+  }
+  if (parsed.data.NODE_ENV === 'production' && !parsed.data.REDIS_URL) {
+    throw new Error('REDIS_URL is required in production (OTP, rate limits and jobs need Redis).');
   }
   cached = parsed.data;
   return cached;

@@ -186,7 +186,7 @@ export async function balance(db: Executor, account: string): Promise<Paisa> {
 
 /** What the platform owes on a liability account, as a positive number. */
 export async function owed(db: Executor, account: string): Promise<Paisa> {
-  return -(await balance(db, account));
+  return 0 - (await balance(db, account)); // 0 - x, not -x: avoids -0 for empty accounts
 }
 
 /** Sum of every line ever posted. Must always be 0. */

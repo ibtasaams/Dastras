@@ -25,6 +25,24 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/**
+ * One /auth/refresh request at a time per page. Refresh tokens rotate on use, so two parallel
+ * refreshes with the same cookie (React dev double-effects, or a 401 retry during bootstrap)
+ * would otherwise race.
+ */
+let inflight: Promise<AuthResponse | null> | null = null;
+function fetchSession(): Promise<AuthResponse | null> {
+  inflight ??= api<AuthResponse>('/auth/refresh', { method: 'POST' })
+    .then(
+      (res) => res,
+      () => null,
+    )
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const token = useRef<string | null>(null);
   const [user, setUserState] = useState<SessionUser | null>(null);
@@ -33,20 +51,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /** Exchange the httpOnly refresh cookie for a new access token (silent login). */
   const refresh = useCallback(
     (): Promise<string | null> =>
-      api<AuthResponse>('/auth/refresh', { method: 'POST' }).then(
-        (res) => {
-          token.current = res.accessToken;
-          setUserState(res.user);
-          setStatus('authed');
-          return res.accessToken;
-        },
-        () => {
-          token.current = null;
-          setUserState(null);
-          setStatus('anon');
-          return null;
-        },
-      ),
+      fetchSession().then((res) => {
+        token.current = res?.accessToken ?? null;
+        setUserState(res?.user ?? null);
+        setStatus(res ? 'authed' : 'anon');
+        return res?.accessToken ?? null;
+      }),
     [],
   );
 

@@ -4,8 +4,8 @@ import { env } from './config/env';
 import { createDb, createPool } from './db/client';
 import { createApp } from './http/app';
 import { logger } from './lib/logger';
-import { createRedis } from './lib/redis';
-import { RedisKV } from './lib/kv';
+import { createRedis, type Redis } from './lib/redis';
+import { MemoryKV, RedisKV, type KV } from './lib/kv';
 import { LocalDiskStorage } from './adapters/storage';
 import { ConsoleSms } from './adapters/sms';
 
@@ -13,16 +13,24 @@ async function main(): Promise<void> {
   const cfg = env();
   const pool = createPool(cfg.DATABASE_URL);
   const db = createDb(pool);
-  const redis = createRedis(cfg.REDIS_URL, 'api');
-  redis.on('error', (err) => logger.warn({ err: err.message }, 'redis error'));
-  await redis
-    .connect()
-    .catch((err: Error) => logger.warn({ err: err.message }, 'redis connect failed'));
+  let kv: KV;
+  let redis: Redis | null = null;
+  if (cfg.REDIS_URL) {
+    redis = createRedis(cfg.REDIS_URL, 'api');
+    redis.on('error', (err) => logger.warn({ err: err.message }, 'redis error'));
+    await redis
+      .connect()
+      .catch((err: Error) => logger.warn({ err: err.message }, 'redis connect failed'));
+    kv = new RedisKV(redis);
+  } else {
+    logger.warn('REDIS_URL is empty: using in-memory KV (single process, dev only)');
+    kv = new MemoryKV();
+  }
 
   const uploadDir = path.resolve(cfg.UPLOAD_DIR);
   const app = createApp({
     db,
-    kv: new RedisKV(redis),
+    kv,
     storage: new LocalDiskStorage(
       uploadDir,
       path.resolve(cfg.PRIVATE_UPLOAD_DIR),
@@ -48,7 +56,7 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down`);
     server.close();
-    await Promise.allSettled([db.destroy(), redis.quit()]);
+    await Promise.allSettled([db.destroy(), redis?.quit()]);
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));

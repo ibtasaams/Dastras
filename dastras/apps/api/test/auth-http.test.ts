@@ -54,13 +54,35 @@ describeDb('auth + profile over HTTP', () => {
     expect(c2).not.toBe(c1);
     expect(r2.body.accessToken).toBeTruthy();
 
-    // Reusing c1 (already rotated) → reuse detected
+    // Age the rotation past the race grace window, then reuse c1 → theft detected
+    await db
+      .updateTable('refresh_tokens')
+      .set({ revoked_at: new Date(Date.now() - 60_000) })
+      .where('user_id', '=', res.body.user.id)
+      .where('replaced_by', 'is not', null)
+      .execute();
     const reuse = await request(app).post('/api/v1/auth/refresh').set('Cookie', c1);
     expect(reuse.status).toBe(401);
     expect(reuse.body.error.code).toBe('REFRESH_REUSED');
     // …and the newest token in that family is dead too
     const after = await request(app).post('/api/v1/auth/refresh').set('Cookie', c2);
     expect(after.status).toBe(401);
+  });
+
+  it('two simultaneous refreshes with one cookie are a race, not theft: the session survives', async () => {
+    const res = await login('03215550008');
+    const c1 = cookieOf(res);
+    const [a, b] = await Promise.all([
+      request(app).post('/api/v1/auth/refresh').set('Cookie', c1),
+      request(app).post('/api/v1/auth/refresh').set('Cookie', c1),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const winner = a.status === 200 ? a : b;
+    const loser = a.status === 200 ? b : a;
+    expect(loser.body.error.code).toBe('REFRESH_RACE');
+    expect(loser.headers['set-cookie']).toBeUndefined(); // the loser must not clear the cookie
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', cookieOf(winner)).expect(200);
   });
 
   it('logout revokes the refresh token', async () => {
