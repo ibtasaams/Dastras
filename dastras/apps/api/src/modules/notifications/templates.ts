@@ -213,6 +213,59 @@ export const TEMPLATES: Record<string, (db: DB, p: P, outboxId: string) => Promi
       link: `/tasks/${s(p.taskId)}`,
       dedupeKey: `review.published:${uid}:${s(p.taskId)}`,
     })),
+  'dispute.opened': async (db, p) => {
+    const title = await taskTitle(db, s(p.taskId));
+    return ((p.userIds as string[]) ?? []).map((uid) => ({
+      userId: uid,
+      type: 'dispute.opened',
+      prefType: 'task_activity' as const,
+      channels: ['in_app' as const, 'email' as const],
+      title: `Dispute update for ${title}`,
+      body: 'A dispute was opened. The payment stays held until our team decides.',
+      link: `/disputes/${s(p.disputeId)}`,
+      dedupeKey: `dispute.opened:${uid}:${s(p.disputeId)}`,
+    }));
+  },
+  'dispute.updated': async (db, p, id) =>
+    ((p.userIds as string[]) ?? []).map((uid) => ({
+      userId: uid,
+      type: 'dispute.updated',
+      prefType: 'task_activity' as const,
+      channels: ['in_app' as const],
+      title: 'Dispute update',
+      body: 'Both sides have sent their forms. Our team is reviewing.',
+      link: `/disputes/${s(p.disputeId)}`,
+      dedupeKey: `dispute.updated:${uid}:${id}`,
+    })),
+  'dispute.decided': async (db, p) => {
+    const title = await taskTitle(db, s(p.taskId));
+    return ((p.userIds as string[]) ?? []).map((uid) => ({
+      userId: uid,
+      type: 'dispute.decided',
+      prefType: 'payments' as const,
+      channels: ['in_app' as const, 'email' as const],
+      title: `Dispute decided for ${title}`,
+      body: `Rs ${Number(p.toTasker) / 100} to the Tasker, Rs ${Number(p.refund) / 100} refunded as credit.`,
+      link: `/disputes/${s(p.disputeId)}`,
+      dedupeKey: `dispute.decided:${uid}:${s(p.disputeId)}`,
+    }));
+  },
+  'verification.decided': async (db, p, id) => [
+    {
+      userId: s(p.userId),
+      type: 'verification.decided',
+      prefType: 'account',
+      channels: ['in_app', 'email'],
+      title: p.approved
+        ? p.type === 'id'
+          ? 'Your ID is verified'
+          : 'Your badge was approved'
+        : 'We couldn’t verify your document',
+      body: p.approved ? 'The badge now shows on your profile.' : s(p.reason),
+      link: '/verification',
+      dedupeKey: `verification.decided:${s(p.userId)}:${id}`,
+    },
+  ],
   'message.created': async (db, p) => {
     // In-app message notifications are batched: at most one per conversation per 2 minutes.
     const window = Math.floor(Date.now() / 120_000);

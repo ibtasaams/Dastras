@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { sql } from 'kysely';
 import path from 'node:path';
 import { env } from './config/env';
 import { createDb, createPool } from './db/client';
@@ -16,6 +17,8 @@ async function main(): Promise<void> {
   const cfg = env();
   const pool = createPool(cfg.DATABASE_URL);
   const db = createDb(pool);
+  // Warm the pool: each new TLS connection to the hosted DB costs 1-3 s, so pay it at boot.
+  await Promise.allSettled(Array.from({ length: 8 }, () => sql`select 1`.execute(db)));
   let kv: KV;
   let redis: Redis | null = null;
   if (cfg.REDIS_URL) {

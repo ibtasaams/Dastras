@@ -237,6 +237,30 @@ export async function runPayouts(
   let sent = 0;
   let heldForId = 0;
   let total = 0;
+
+  // 1) Payouts already SCHEDULED (e.g. released by an ID approval) go out first.
+  const scheduled = await db
+    .selectFrom('payouts')
+    .select(['id', 'tasker_id', 'amount'])
+    .where('status', '=', 'SCHEDULED')
+    .execute();
+  for (const p of scheduled) {
+    await db.transaction().execute(async (trx) => {
+      const res = await new MockWallet(trx).payout(p.tasker_id, p.amount, `payout:${p.id}`);
+      if (!res.ok) {
+        await transitionPayout(trx, p.id, 'fail', SYSTEM, {
+          set: { failure_reason: res.failureMessage ?? 'failed' },
+        });
+        return;
+      }
+      await post(trx, payoutEntry({ payoutId: p.id, taskerId: p.tasker_id, amount: p.amount }));
+      await transitionPayout(trx, p.id, 'send', SYSTEM, { set: { provider_ref: res.providerRef } });
+      sent++;
+      total += p.amount;
+    });
+  }
+
+  // 2) New positive balances.
   for (const b of balances.rows) {
     const taskerId = b.code.split(':')[1]!;
     await db.transaction().execute(async (trx) => {

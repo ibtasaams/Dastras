@@ -21,6 +21,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, Spinner, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { RatingLine } from '@/components/ui/stars';
+import { DisputeDialog } from './dispute-dialog';
 
 const STEPS = ['Assigned', 'Payment held', 'Payment requested', 'Released'] as const;
 
@@ -160,6 +161,11 @@ export function AssignedPanel({ task }: { task: TaskDetail }) {
         ) : (
           <TaskerActions task={task} />
         )}
+
+        <ProblemSection
+          task={task}
+          held={receipt.data ? receipt.data.price + receipt.data.priceIncreases : null}
+        />
       </Card>
 
       {task.status === 'CLOSED' && <ReviewCard task={task} />}
@@ -532,5 +538,43 @@ function ReviewCard({ task }: { task: TaskDetail }) {
         <p className="text-sm text-muted">{s.reason}</p>
       )}
     </Card>
+  );
+}
+
+// ───────────── S32 entry ─────────────
+
+function ProblemSection({ task, held }: { task: TaskDetail; held: number | null }) {
+  const [open, setOpen] = useState(false);
+  const dispute = useQuery({
+    queryKey: ['task-dispute', task.id],
+    queryFn: () => api<{ id: string; status: string }>(`/tasks/${task.id}/dispute`),
+    enabled: task.status === 'DISPUTED' || task.status === 'CLOSED' || task.status === 'CANCELLED',
+    retry: false,
+  });
+  if (dispute.data) {
+    return (
+      <Link
+        id="problem"
+        href={`/disputes/${dispute.data.id}`}
+        className="block text-sm font-semibold text-brand-600"
+      >
+        View dispute →
+      </Link>
+    );
+  }
+  if (task.status !== 'ASSIGNED' && task.status !== 'COMPLETED') return null;
+  return (
+    <div id="problem">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-sm font-semibold text-muted underline hover:text-danger-700"
+      >
+        Report a problem
+      </button>
+      {open && held !== null && (
+        <DisputeDialog taskId={task.id} held={held} onClose={() => setOpen(false)} />
+      )}
+    </div>
   );
 }

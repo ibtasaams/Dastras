@@ -10,7 +10,7 @@ import { OutboxDispatcher } from '../src/modules/notifications/dispatcher';
 import { canJoin } from '../src/realtime/socket';
 import { describeDb, openTestDb, resetDb } from './helpers/db';
 import { testApp } from './helpers/app';
-import { makeTask, makeUser } from './helpers/fixtures';
+import { makeTask } from './helpers/fixtures';
 
 describeDb('Phase 6: outbox dispatcher, messaging, notifications', () => {
   let db: DB;

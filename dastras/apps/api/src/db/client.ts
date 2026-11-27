@@ -19,7 +19,9 @@ export function createPool(connectionString: string, max = 10): pg.Pool {
   return new pg.Pool({
     connectionString,
     max,
-    idleTimeoutMillis: 30_000,
+    // The DB is ~280 ms away and a new TLS connection costs 1-3 s: keep pooled connections warm.
+    idleTimeoutMillis: 10 * 60_000,
+    keepAlive: true,
     connectionTimeoutMillis: 10_000,
   });
 }

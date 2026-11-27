@@ -14,7 +14,7 @@ import type { AppDeps, Ctx } from './context';
 
 export type { AppDeps, AppConfig, Ctx } from './context';
 
-async function check(fn: () => Promise<unknown>, timeoutMs = 3000): Promise<'ok' | 'error'> {
+async function check(fn: () => Promise<unknown>, timeoutMs = 8000): Promise<'ok' | 'error'> {
   try {
     await Promise.race([
       fn(),

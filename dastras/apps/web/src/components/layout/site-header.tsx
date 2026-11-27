@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   CreditCard,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
   Settings,
+  Shield,
   User,
   Wrench,
   X,
@@ -129,7 +131,15 @@ export function SiteHeader() {
                       />
                     )}
                     <MenuLink href="/payments" icon={CreditCard} label="Payments" />
+                    <MenuLink
+                      href="/verification"
+                      icon={BadgeCheck}
+                      label="Badges & verification"
+                    />
                     <MenuLink href="/settings" icon={Settings} label="Settings" />
+                    {user.roles.length > 0 && (
+                      <MenuLink href="/admin" icon={Shield} label="Admin console" />
+                    )}
                     <button
                       role="menuitem"
                       type="button"

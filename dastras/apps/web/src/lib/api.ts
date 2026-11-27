@@ -110,3 +110,11 @@ export async function uploadImage(file: Blob, filename = 'photo.jpg'): Promise<s
 export function currentAccessToken(): string | null {
   return getAccessToken();
 }
+
+/** Upload a private document (CNIC, certificate, dispute evidence). Returns a storage key, never a URL. */
+export async function uploadPrivate(file: Blob, filename = 'document.jpg'): Promise<string> {
+  const form = new FormData();
+  form.append('file', file, filename);
+  const { key } = await api<{ key: string }>('/uploads/private', { method: 'POST', body: form });
+  return key;
+}

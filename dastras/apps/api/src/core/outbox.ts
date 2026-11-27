@@ -20,7 +20,11 @@ export type OutboxEvent =
   | 'payment.released'
   | 'review.submitted'
   | 'review.published'
-  | 'message.created';
+  | 'message.created'
+  | 'dispute.opened'
+  | 'dispute.updated'
+  | 'dispute.decided'
+  | 'verification.decided';
 
 export async function enqueue(
   db: Kysely<Database>,

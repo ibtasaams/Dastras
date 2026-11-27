@@ -13,7 +13,7 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 | 4 | Offers, ranking, Top Offer | **Done**: 16 tests (ranking, lowball edges, preview tiers, revisions, extend, masking, Top Offer rule) + Playwright two-user offer flow, green against Neon |
 | 5 | Accept & pay, release, reviews | **Done**: 10 HTTP tests (canonical 2,500 → 2,649 → 2,250 / 399, replayed key = 1 charge, 402 changes nothing, 10 parallel accepts → 1 winner, payout held for ID, double-blind reviews, credits) + Playwright two-browser happy path, green against Neon |
 | 6 | Realtime messages + notifications | **Done**: 6 tests (dispatcher once-only, prefs, poison-row backoff, participant-only rooms/messages, masking until assigned, read receipts) + Playwright live notification and two-browser chat, green against Neon |
-| 7 | Admin core + disputes | Not started |
+| 7 | Admin core + disputes | **Done**: 8 tests (403 on every admin route, audit on every mutation, §18 split 2,000/1,000 + full refund + misconduct balance, release blocked while disputed, two-person credits, verification releases HELD_ID payout, moderation remove+warn, LIMITED blocks offers) + Playwright admin flow (S26 apply → S32 dispute → A05 approve → A07 decide → A08 Balanced: Rs 0.00), green against Neon |
 | 8 | Price increase, reschedule, cancel, jobs | Not started (after the demo cut line) |
 | 9 | Polish: Urdu/RTL, alerts, tiers, invites, rebooking | Not started (after the demo cut line) |
 | 10 | Demo hardening + review | Not started |
@@ -93,6 +93,13 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 57. §21 matrix lives as data in `notifications/templates.ts` (event → recipients, channels, text, deep link). Email/SMS are console adapters in dev. Message notifications are batched: one per conversation per 2-minute window via the dedupe key.
 58. Socket rooms: `user:{id}` joined on connect; `conversation:{id}` only for the two participants; `task:{id}` for anyone who may view the task (it only carries “refetch” signals, never data). The web client turns events into React Query invalidations.
 59. Messages are masked only while the pair has no ASSIGNED/COMPLETED/CLOSED/DISPUTED task together; after assignment contact details flow (S15 says they’re visible to both). Send limit 20/min per user.
+60. **Private documents** (CNIC, selfie, certificates, dispute evidence) are stored outside the public uploads folder, keyed `{ownerId}/{key}` so nobody can attach someone else’s file, and served only through 10-minute HMAC-signed links (`/api/v1/private-files?key&exp&sig`). Only the last 4 CNIC digits are stored; staff see `•••••-••••567-1`.
+61. **Disputes**: opening needs both eligibility ticks (work started, tried 48 h). Opening freezes the hold and blocks release. The other side’s form moves the case to UNDER_REVIEW (14-day SLA). At the forms deadline, a case with the opener’s form goes to review; lapse (task back to its previous status, hold unfrozen) is for cases with no forms or an admin decision. Decision = one §18 dispute-split entry; service fee only on the Tasker part at the locked rate; connection fee earned if the Tasker gets anything, refunded on a full refund. A full refund does NOT set cancel_responsible (the cause may not be the Tasker).
+62. Misconduct (§6.2 “bad behaviour”) gives the whole hold to the other party and ends the dispute as ENDED_FOR_MISCONDUCT.
+63. Verification approval: `id` → tasker_profiles.id_verified (badge on S05/S12) and HELD_ID payouts → SCHEDULED; the next payout run sends SCHEDULED payouts first. `police` → police_verified, expires in 12 months. “Request re-upload” = reject with a fixed reason.
+64. Goodwill credits (A08): ledger `revenue:cancellation +X | customer:credit −X`. Above Rs 20,000 a second, different admin must approve (TWO_PERSON 403 otherwise).
+65. Admin UI asks for a reason with a prompt on every mutation; the API rejects mutations without one (audit_log reason is NOT NULL).
+66. Moderation “remove” hides questions; other content stays masked (it was never shown with contact details). “Remove + warn” also moves the author ACTIVE → WARNED and writes account_actions.
 
 ## Known gaps
 
@@ -114,3 +121,22 @@ pnpm e2e                               # first time: pnpm exec playwright instal
 ```
 
 With Docker instead: `docker compose up -d` and use the local URLs in `.env.example`.
+
+## §25 “must work live” checklist (after Phase 7)
+
+| Item | Status |
+|---|---|
+| Phone OTP login (S07) with test OTP 123456 | ✅ |
+| Post a task wizard (S10) with photos and budget suggestion | ✅ |
+| Browse list + filters (S19), task page with public questions (S20) | ✅ |
+| Make / update / withdraw offer (S21) with “You’ll receive Rs X” | ✅ |
+| Offers list with Top Offer (S12) + Tasker profile (S05/S13) | ✅ |
+| Accept & pay into Protected Payment, MockWallet + ledger (S14, §19.5) | ✅ |
+| Private messages in real time (S27) | ✅ |
+| Request payment → Release → reviews (S23, S16, S33) | ✅ |
+| Contact-detail masking (§19.8) | ✅ |
+| Admin: overview, verification queue, disputes, ledger (A01, A05, A07, A08) | ✅ |
+
+Not built yet (“simpler logic” tier, Phases 8–9): price increase / reschedule / cancellation requests (S29–S31), §20 timers, tier card (S24), task alerts.
+
+**Demo risk: latency.** Neon is in AWS us-east-2 (~280 ms per round trip from Pakistan). The accept transaction makes ~35 sequential queries (~10 s); page loads take a few seconds. Fix before the demo: a Neon project in AWS ap-southeast-1 (Singapore, ~3× closer) or a local Postgres + PostGIS.

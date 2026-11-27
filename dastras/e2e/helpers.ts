@@ -77,3 +77,40 @@ export async function postTaskViaApi(page: Page, title: string, budget: number):
     { api: API, title, budget },
   );
 }
+
+/** Call the API as the user logged into `page` (uses their refresh cookie for a fresh token). */
+export async function apiAs<T = unknown>(
+  page: Page,
+  method: string,
+  path: string,
+  body?: unknown,
+  idempotencyKey?: string,
+): Promise<T> {
+  return page.evaluate(
+    async ({ api, method, path, body, idempotencyKey }) => {
+      const r = await fetch(`${api}/api/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const { accessToken } = await r.json();
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+      const res = await fetch(`${api}/api/v1${path}`, {
+        method,
+        headers,
+        credentials: 'include',
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text}`);
+      return (text ? JSON.parse(text) : undefined) as T;
+    },
+    { api: API, method, path, body, idempotencyKey },
+  );
+}
+
+export const PNG_1PX = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
