@@ -1,0 +1,66 @@
+# Dastras build progress
+
+Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Rules: `CLAUDE.md`.
+
+## Phase status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Monorepo, infra, scaffolding, audit | **Done**, except live DB/Redis health (waiting on Neon + Upstash URLs) |
+| 1 | Schema, state machines, ledger, fees | Not started |
+| 2 | Auth (OTP), onboarding, profiles, shell | Not started |
+| 3 | Post, browse, task page, Q&A, masking | Not started |
+| 4 | Offers, ranking, Top Offer | Not started |
+| 5 | Accept & pay, release, reviews | Not started |
+| 6 | Realtime messages + notifications | Not started |
+| 7 | Admin core + disputes | Not started |
+| 8 | Price increase, reschedule, cancel, jobs | Not started (after the demo cut line) |
+| 9 | Polish: Urdu/RTL, alerts, tiers, invites, rebooking | Not started (after the demo cut line) |
+| 10 | Demo hardening + review | Not started |
+
+## Phase 0 audit (teammate UI, §15)
+
+The teammate supplied 5 static screens (PDF) and the logo; no backend code. Their visual style
+(navy `#1b365d` + orange `#c0531a` on cream `#fff6ec`, Plus Jakarta Sans, Nastaliq Urdu accents,
+rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
+
+| Teammate screen | Becomes | Kept | Changed (per §15 / §23) |
+|---|---|---|---|
+| Home | S01 | Bilingual hero, category tiles with Urdu names, navy "how it works" band, logo panel | Hero starts **Post a task** (`/post?title=`), not "find a pro". "Pay into …" step → **Pay protected**. 4 steps: Post → Choose → Pay protected → Release. "Offline ready" / "Works offline" chips removed: offline sync isn't in the blueprint, and the UI must stay honest. |
+| Services listing (provider cards, Book now) | S05 + Find Taskers | Card style for Tasker mini-profiles (S12/S13) | "Book now" → **Request a quote** (Phase 9). No fixed "Rs/visit" prices. |
+| My Booking (tracker, Confirm work done, Raise a dispute) | S15 + S16 | Tracker bar + navy money panel layout | Tracker steps → Assigned · Payment held · Payment requested · Released. "Confirm work done" → **Release payment**, enabled only after the Tasker requests payment. Banned word → "Protected Payment". Add Message, Increase price, Reschedule, Cancel. |
+| Provider dashboard (Accept/Decline requests, earnings) | S24 + S22 + S19 | KPI tiles, sidebar layout, verification banner | Taskers don't accept bookings: "New job requests" → "Tasks near you" + rebooking requests. Add tier card. "In … pending" tile → "Held (Protected Payment)". |
+| Admin panel (verifications, disputes, money held) | A01 + A05 + A07 | Tiles + verification table with masked CNIC | Add A04 moderation, A08 ledger, A11 audit. "Money in …" → "Money held now". |
+
+## Decisions
+
+1. **Scaffold fresh.** No teammate backend code exists; their UI is used as the visual reference.
+2. **Infra: hosted Neon Postgres + Upstash Redis** (owner's choice; Docker isn't installed). `docker-compose.yml` is still provided for teammates.
+3. **Money in TypeScript = integer paisa as `number`**, asserted with `Number.isSafeInteger` everywhere (`packages/shared/src/money.ts`); the pg int8 parser refuses unsafe values. Percentages are integer **basis points** (1000 = 10%), and `percentOf()` uses BigInt internally and rounds half-up to the paisa. No float arithmetic on money.
+4. **Next.js 16 Cache Components disabled** (`cacheComponents: false`). Pages mostly fetch client-side from the Express API; the older caching model is lower risk for the deadline.
+5. pnpm installed globally in the user npm prefix (`npm i -g pnpm@9`), because `corepack enable` needs admin rights on this machine.
+6. Generic `entity_events` table for non-task transitions; `task_events` for tasks.
+7. Reviews after a cancellation-after-assignment: the 14-day window runs from the cancellation.
+8. No service fee on a release bonus (blueprint silent).
+9. Offer message is required (S21).
+10. Price increases: limited by count (3), not by a rupee cap.
+11. The banned payment word is caught by an ESLint rule (`eslint.config.mjs`) and an e2e assertion; the guards spell it with a character class so they don't contain it.
+
+## Known gaps
+
+- `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.
+- Header links (Post a task, Browse, My tasks, Messages, Notifications, Log in) point to routes built in Phases 2–6.
+
+## How to run
+
+```
+npm i -g pnpm@9                       # once (corepack needs admin on this machine)
+pnpm install
+cp apps/api/.env.example apps/api/.env   # fill DATABASE_URL, DATABASE_URL_TEST, REDIS_URL
+pnpm db:migrate                        # and: pnpm --filter @dastras/api db:migrate -- --test
+pnpm dev                               # web :3000, api :4000, worker
+pnpm typecheck && pnpm lint && pnpm test
+pnpm e2e                               # first time: pnpm exec playwright install chromium
+```
+
+With Docker instead: `docker compose up -d` and use the local URLs in `.env.example`.

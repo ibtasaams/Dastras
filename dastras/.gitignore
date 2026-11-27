@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+uploads/
+private-uploads/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo

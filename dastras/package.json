@@ -1,0 +1,27 @@
+{
+  "name": "dastras",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,worker,web -c blue,magenta,green \"pnpm --filter @dastras/api dev\" \"pnpm --filter @dastras/api dev:worker\" \"pnpm --filter @dastras/web dev\"",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "pnpm -r lint && prettier --check \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\"",
+    "format": "prettier --write \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\"",
+    "test": "pnpm -r test",
+    "e2e": "playwright test",
+    "db:migrate": "pnpm --filter @dastras/api db:migrate",
+    "db:seed": "pnpm --filter @dastras/api db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "5",
+    "typescript-eslint": "^8.74.0"
+  }
+}

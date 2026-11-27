@@ -1,0 +1,28 @@
+# Local infra for teammates who have Docker. The owner's machine uses hosted Neon + Upstash instead
+# (set DATABASE_URL / REDIS_URL in apps/api/.env).
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: dastras
+      POSTGRES_PASSWORD: dastras
+      POSTGRES_DB: dastras
+    ports: ["5432:5432"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./infra/db-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dastras -d dastras"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  dbdata:

@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+/*
+ * Dastras theme tokens, taken from the teammate's UI (navy + orange on warm cream).
+ * Use logical properties (ms/me/ps/pe) everywhere so Urdu RTL mirrors correctly.
+ */
+@theme {
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #d6dfec;
+  --color-navy-600: #24426f;
+  --color-navy-700: #1b365d;
+  --color-navy-800: #142a4a;
+  --color-navy-900: #0e1f38;
+
+  --color-brand-50: #fdf1e7;
+  --color-brand-100: #fbe3cf;
+  --color-brand-200: #f6c9a4;
+  --color-brand-500: #e07b39;
+  --color-brand-600: #c0531a;
+  --color-brand-700: #a14414;
+  --color-brand-800: #7f3510;
+
+  --color-cream: #fff6ec;
+  --color-line: #f1dcc7;
+  --color-ink: #1b2b45;
+  --color-muted: #5b6577;
+
+  --color-success-50: #e5f2ea;
+  --color-success-700: #1f6b45;
+  --color-danger-50: #fdecec;
+  --color-danger-700: #b42318;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-urdu: var(--font-nastaliq), 'Noto Nastaliq Urdu', serif;
+
+  --radius-card: 1.25rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.font-urdu {
+  font-family: var(--font-urdu);
+  line-height: 2;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}

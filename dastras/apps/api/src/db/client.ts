@@ -1,0 +1,27 @@
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import type { Database } from './types';
+
+// BIGINT (int8) → number, but only when it is a safe integer. Money must never lose precision.
+pg.types.setTypeParser(20, (value: string) => {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n))
+    throw new RangeError(`int8 value ${value} exceeds safe integer range`);
+  return n;
+});
+// NUMERIC stays a string on purpose: we never use it for money.
+
+export type DB = Kysely<Database>;
+
+export function createPool(connectionString: string, max = 10): pg.Pool {
+  return new pg.Pool({
+    connectionString,
+    max,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  });
+}
+
+export function createDb(pool: pg.Pool): DB {
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+}
