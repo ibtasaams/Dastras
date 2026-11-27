@@ -3,6 +3,7 @@
  */
 import { createDb, createPool } from '../src/db/client';
 import { seedAll } from '../src/db/seed';
+import { seedDemoAvatars } from '../src/db/seed-avatars';
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -13,7 +14,14 @@ async function main(): Promise<void> {
   const db = createDb(createPool(url, 2));
   try {
     const { categories, users, tasks } = await seedAll(db, { demoTasks: true });
-    console.log(`seed: fee_rules v1, ${categories.size} categories, ${users.size} demo users (wallets funded), ${tasks} new demo tasks`);
+    await seedDemoAvatars(
+      db,
+      process.env.UPLOAD_DIR ?? './uploads',
+      process.env.PUBLIC_API_URL ?? 'http://localhost:4000',
+    );
+    console.log(
+      `seed: fee_rules v1, ${categories.size} categories, ${users.size} demo users (wallets funded), ${tasks} new demo tasks`,
+    );
   } finally {
     await db.destroy();
   }

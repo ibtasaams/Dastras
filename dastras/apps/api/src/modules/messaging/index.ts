@@ -41,6 +41,8 @@ export interface MessageDTO {
   body: string;
   attachments: string[];
   taskId: string | null;
+  /** private_offer / rebook_request cards */
+  payload: unknown;
   readAt: string | null;
   createdAt: string;
 }
@@ -53,6 +55,7 @@ const toMsg = (m: {
   body: string;
   attachments: string[];
   task_id: string | null;
+  payload?: unknown;
   read_at: Date | null;
   created_at: Date;
 }): MessageDTO => ({
@@ -63,6 +66,7 @@ const toMsg = (m: {
   body: m.body,
   attachments: m.attachments,
   taskId: m.task_id,
+  payload: m.payload ?? null,
   readAt: m.read_at?.toISOString() ?? null,
   createdAt: m.created_at.toISOString(),
 });

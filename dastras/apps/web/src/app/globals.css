@@ -55,3 +55,9 @@ body {
   outline: 2px solid var(--color-brand-600);
   outline-offset: 2px;
 }
+
+/* Urdu mode (header toggle): Latin glyphs stay Jakarta, Urdu glyphs use Nastaliq. */
+.lang-ur body {
+  font-family: var(--font-jakarta), var(--font-nastaliq), 'Noto Nastaliq Urdu', serif;
+  line-height: 1.9;
+}

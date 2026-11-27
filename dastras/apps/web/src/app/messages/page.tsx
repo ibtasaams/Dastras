@@ -16,6 +16,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, PageShell, Spinner } from '@/components/ui/field';
 import { RequireAuth } from '@/components/auth/require-auth';
+import { ChatCard } from '@/components/rebooking/rebooking';
 import type { TaskStatus } from '@dastras/shared';
 
 interface ConversationDTO {
@@ -33,6 +34,7 @@ interface MessageDTO {
   body: string;
   attachments: string[];
   taskId: string | null;
+  payload?: unknown;
   readAt: string | null;
   createdAt: string;
   pending?: boolean;
@@ -293,6 +295,19 @@ function Thread({ conversation, onBack }: { conversation: ConversationDTO; onBac
             );
           }
           const mine = m.senderId === user?.id;
+          if (m.kind === 'private_offer' || m.kind === 'rebook_request') {
+            return (
+              <div key={m.id} className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+                <ChatCard
+                  kind={m.kind}
+                  payload={m.payload}
+                  mine={mine}
+                  senderId={m.senderId}
+                  senderName={conversation.other.displayName}
+                />
+              </div>
+            );
+          }
           return (
             <div key={m.id} className={cn('group flex', mine ? 'justify-end' : 'justify-start')}>
               <div

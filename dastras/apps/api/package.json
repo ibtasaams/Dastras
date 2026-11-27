@@ -10,7 +10,9 @@
     "lint": "eslint src test",
     "test": "vitest run",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
-    "db:seed": "tsx --env-file-if-exists=.env seeds/run.ts"
+    "db:seed": "tsx --env-file-if-exists=.env seeds/run.ts",
+    "db:demo-clean": "tsx --env-file-if-exists=.env seeds/demo-clean.ts",
+    "db:demo-history": "tsx --env-file-if-exists=.env seeds/demo-history.ts"
   },
   "dependencies": {
     "@dastras/shared": "workspace:^",

@@ -299,6 +299,7 @@ export interface RebookingRequestsTable {
   tasker_id: string;
   conversation_id: string | null;
   note: string | null;
+  task_id: string | null;
   status: Status<RebookingStatus>;
   created_at: CreatedAt;
   updated_at: Timestamp;
@@ -599,6 +600,8 @@ export interface TaskAlertsTable {
   radius_km: Generated<number>;
   mode: Generated<'in_person' | 'online' | 'both'>;
   active: Generated<boolean>;
+  label: string | null;
+  area_text: string | null;
   created_at: CreatedAt;
 }
 

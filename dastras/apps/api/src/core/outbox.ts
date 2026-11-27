@@ -24,7 +24,14 @@ export type OutboxEvent =
   | 'dispute.opened'
   | 'dispute.updated'
   | 'dispute.decided'
-  | 'verification.decided';
+  | 'verification.decided'
+  | 'task.change'
+  | 'release.reminder'
+  | 'task.expired'
+  | 'task.invited'
+  | 'rebook.requested'
+  | 'rebook.offered'
+  | 'rebook.declined';
 
 export async function enqueue(
   db: Kysely<Database>,

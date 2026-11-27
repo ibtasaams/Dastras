@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageCircle,
   Settings,
   Shield,
   User,
@@ -22,18 +21,22 @@ import { Avatar } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
+import { LangToggle, useLang, type TKey } from '@/lib/i18n';
 
 /** Global header (Part B: "Post a task · Browse tasks · My tasks · Messages · Notifications · profile"). */
-const NAV = [
-  { href: '/post', label: 'Post a task' },
-  { href: '/browse', label: 'Browse tasks' },
-  { href: '/my-tasks', label: 'My tasks', authed: true },
+const NAV: { href: string; label: TKey; authed?: boolean }[] = [
+  { href: '/post', label: 'nav.post' },
+  { href: '/browse', label: 'nav.browse' },
+  { href: '/my-tasks', label: 'nav.myTasks', authed: true },
+  { href: '/messages', label: 'nav.messages', authed: true },
+  { href: '/notifications', label: 'nav.notifications', authed: true },
 ];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { status, user, signOut } = useAuth();
+  const { t } = useLang();
   // Menus remember the path they were opened on, so navigating closes them without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const [menuOn, setMenuOn] = useState<string | null>(null);
@@ -67,7 +70,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
           {nav.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -81,22 +84,16 @@ export function SiteHeader() {
                     : 'border-transparent text-navy-700 hover:text-brand-600',
                 )}
               >
-                {item.label}
+                {t(item.label)}
               </Link>
             );
           })}
         </nav>
 
         <div className="flex items-center gap-2">
+          <LangToggle className="hidden items-center sm:flex" />
           {authed ? (
             <>
-              <Link
-                href="/messages"
-                className="hidden rounded-full p-2 text-navy-700 hover:bg-brand-50 md:inline-flex"
-                aria-label="Messages"
-              >
-                <MessageCircle className="size-5" />
-              </Link>
               <NotificationBell />
               <div className="relative" ref={menuRef}>
                 <button
@@ -117,28 +114,24 @@ export function SiteHeader() {
                     role="menu"
                     className="absolute end-0 mt-2 w-56 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-lg"
                   >
-                    <MenuLink href={`/u/${user.id}`} icon={User} label="My profile" />
+                    <MenuLink href={`/u/${user.id}`} icon={User} label={t('nav.profile')} />
                     <MenuLink
                       href="/tasker/setup"
                       icon={Wrench}
-                      label={user.taskerSetupDone ? 'Edit Tasker profile' : 'Become a Tasker'}
+                      label={t(user.taskerSetupDone ? 'nav.editTasker' : 'nav.becomeTasker')}
                     />
                     {user.taskerSetupDone && (
                       <MenuLink
                         href="/tasker/dashboard"
                         icon={LayoutDashboard}
-                        label="Tasker dashboard"
+                        label={t('nav.dashboard')}
                       />
                     )}
-                    <MenuLink href="/payments" icon={CreditCard} label="Payments" />
-                    <MenuLink
-                      href="/verification"
-                      icon={BadgeCheck}
-                      label="Badges & verification"
-                    />
-                    <MenuLink href="/settings" icon={Settings} label="Settings" />
+                    <MenuLink href="/payments" icon={CreditCard} label={t('nav.payments')} />
+                    <MenuLink href="/verification" icon={BadgeCheck} label={t('nav.badges')} />
+                    <MenuLink href="/settings" icon={Settings} label={t('nav.settings')} />
                     {user.roles.length > 0 && (
-                      <MenuLink href="/admin" icon={Shield} label="Admin console" />
+                      <MenuLink href="/admin" icon={Shield} label={t('nav.admin')} />
                     )}
                     <button
                       role="menuitem"
@@ -146,7 +139,7 @@ export function SiteHeader() {
                       onClick={() => void logout()}
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm text-navy-700 hover:bg-cream"
                     >
-                      <LogOut className="size-4" aria-hidden /> Log out
+                      <LogOut className="size-4" aria-hidden /> {t('nav.logout')}
                     </button>
                   </div>
                 )}
@@ -154,14 +147,14 @@ export function SiteHeader() {
             </>
           ) : status === 'anon' ? (
             <Link href="/login" className={cn(buttonVariants({ variant: 'navy', size: 'md' }))}>
-              Log in
+              {t('nav.login')}
             </Link>
           ) : (
             <span className="h-11 w-20" aria-hidden />
           )}
           <button
             type="button"
-            className="rounded-lg p-2 text-navy-700 md:hidden"
+            className="rounded-lg p-2 text-navy-700 lg:hidden"
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -172,22 +165,14 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav className="border-t border-line bg-white px-4 py-3 md:hidden" aria-label="Mobile">
-          {[
-            ...nav,
-            ...(authed
-              ? [
-                  { href: '/messages', label: 'Messages' },
-                  { href: '/notifications', label: 'Notifications' },
-                ]
-              : []),
-          ].map((item) => (
+        <nav className="border-t border-line bg-white px-4 py-3 lg:hidden" aria-label="Mobile">
+          {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className="block rounded-lg px-3 py-3 font-medium text-navy-700 hover:bg-brand-50"
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </nav>

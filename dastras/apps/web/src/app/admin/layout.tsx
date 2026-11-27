@@ -2,7 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BadgeCheck, FileText, Gauge, Gavel, ShieldAlert, Users, Wallet } from 'lucide-react';
+import {
+  BadgeCheck,
+  Ban,
+  FileText,
+  Gauge,
+  Gavel,
+  LifeBuoy,
+  ShieldAlert,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { Card, PageShell } from '@/components/ui/field';
@@ -12,9 +22,11 @@ const NAV = [
   { href: '/admin', label: 'Overview', icon: Gauge, code: 'A01' },
   { href: '/admin/moderation', label: 'Moderation', icon: ShieldAlert, code: 'A04' },
   { href: '/admin/verifications', label: 'Verifications', icon: BadgeCheck, code: 'A05' },
+  { href: '/admin/cancellations', label: 'Cancellations', icon: Ban, code: 'A06' },
   { href: '/admin/disputes', label: 'Disputes', icon: Gavel, code: 'A07' },
   { href: '/admin/payments', label: 'Payments & ledger', icon: Wallet, code: 'A08' },
   { href: '/admin/users', label: 'Users', icon: Users, code: 'A02' },
+  { href: '/admin/tickets', label: 'Support tickets', icon: LifeBuoy, code: 'A10' },
   { href: '/admin/audit', label: 'Audit log', icon: FileText, code: 'A11' },
 ];
 

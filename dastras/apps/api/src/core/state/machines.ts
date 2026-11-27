@@ -14,6 +14,14 @@ export const TaskMachine: Machine = {
   log: 'task',
   rules: [
     { from: null, event: 'create', to: 'DRAFT', roles: ['owner'] },
+    // S27 rebooking: a Tasker's private offer creates a private OPEN task for a past Customer.
+    {
+      from: null,
+      event: 'create_private',
+      to: 'OPEN',
+      roles: ['system'],
+      stamp: ['posted_at'],
+    },
     { from: ['DRAFT'], event: 'post', to: 'OPEN', roles: ['owner'], stamp: ['posted_at'] },
     { from: ['OPEN'], event: 'edit', to: 'OPEN', roles: ['owner'] },
     {
@@ -99,6 +107,7 @@ export const TaskMachine: Machine = {
 
 export type TaskEvent =
   | 'create'
+  | 'create_private'
   | 'post'
   | 'edit'
   | 'accept_offer'

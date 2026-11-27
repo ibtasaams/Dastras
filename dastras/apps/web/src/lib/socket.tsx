@@ -54,7 +54,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         void qc.invalidateQueries({ queryKey: ['messages', m.conversationId] }),
     );
     s.on('task:updated', (e: { taskId: string }) => {
-      for (const key of ['task', 'questions', 'receipt', 'review-state', 'offers']) {
+      for (const key of ['task', 'questions', 'receipt', 'review-state', 'offers', 'changes']) {
         void qc.invalidateQueries({ queryKey: [key, e.taskId] });
       }
     });

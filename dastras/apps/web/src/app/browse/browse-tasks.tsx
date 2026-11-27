@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input, PageShell, inputClass } from '@/components/ui/field';
 import { TaskCard, TaskCardSkeleton } from '@/components/tasks/task-card';
 import { TasksMap } from '@/components/map';
+import { SaveSearchAlert } from '@/components/alerts/alerts';
 
 const SORTS = [
   { value: 'newest', label: 'Newest' },
@@ -163,16 +164,28 @@ export function BrowseTasks() {
   );
 
   return (
-    <PageShell>
+    <PageShell wide>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-navy-700">Browse tasks</h1>
+            <h1 className="flex items-baseline gap-3 text-3xl font-bold text-navy-700">
+              Browse tasks
+              <span className="font-urdu text-2xl font-normal text-brand-600" lang="ur">
+                ٹاسک دیکھیں
+              </span>
+            </h1>
             <p className="text-sm text-muted">
               {area ? `Near ${area.name}, ${area.city}` : 'Across Pakistan'}
             </p>
           </div>
           <div className="flex gap-2">
+            <SaveSearchAlert
+              q={get('q')}
+              categoryId={get('cats').split(',')[0] || null}
+              areaName={area?.name ?? null}
+              radiusKm={get('radius') ? Number(get('radius')) : null}
+              mode={get('mode') || null}
+            />
             <select
               aria-label="Sort"
               className={cn(inputClass, 'w-auto py-2')}
@@ -249,11 +262,20 @@ export function BrowseTasks() {
           <TasksMap tasks={items} center={origin ?? DEFAULT_CENTER} />
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {feed.isLoading && Array.from({ length: 6 }, (_, i) => <TaskCardSkeleton key={i} />)}
-              {items.map((t) => (
-                <TaskCard key={t.id} task={t} showStatus={get('available') === 'false'} />
-              ))}
+            <div className="gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {feed.isLoading &&
+                  Array.from({ length: 6 }, (_, i) => <TaskCardSkeleton key={i} />)}
+                {items.map((t) => (
+                  <TaskCard key={t.id} task={t} showStatus={get('available') === 'false'} />
+                ))}
+              </div>
+              {/* S19 list + map side by side on desktop (design board) */}
+              <div className="hidden lg:block">
+                <div className="sticky top-24">
+                  <TasksMap tasks={items} center={origin ?? DEFAULT_CENTER} />
+                </div>
+              </div>
             </div>
             {!feed.isLoading && items.length === 0 && (
               <div className="rounded-[var(--radius-card)] border border-dashed border-line bg-white p-10 text-center">

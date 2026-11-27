@@ -21,6 +21,7 @@ import { QuestionsSection } from '@/components/tasks/questions';
 import { StaticPinMap } from '@/components/map';
 import { OwnerOffers, TaskerOfferPanel } from '@/components/offers/offers-panel';
 import { AssignedPanel } from '@/components/tasks/assigned-panel';
+import { InviteTaskers } from '@/components/tasks/invite-taskers';
 
 const TIMELINE = [
   { key: 'OPEN', label: 'Open' },
@@ -157,6 +158,7 @@ function TaskView({ task }: { task: TaskDetail }) {
             <AssignedPanel task={task} />
           )}
           {isOwner && task.status === 'OPEN' && <OwnerOffers task={task} />}
+          {isOwner && task.status === 'OPEN' && <InviteTaskers task={task} />}
           {task.status !== 'DRAFT' && <QuestionsSection task={task} />}
         </div>
 

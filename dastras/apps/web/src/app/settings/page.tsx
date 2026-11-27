@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { formatPkPhone, type NotificationPref, type SessionUser } from '@dastras/shared';
@@ -10,13 +11,22 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Card, Field, Input, PageShell, Spinner, inputClass } from '@/components/ui/field';
 import { AvatarPicker } from '@/components/ui/photo-picker';
+import { AlertsTab } from '@/components/alerts/alerts';
+import {
+  CloseTab,
+  PaymentsTab,
+  PayoutsTab,
+  VerificationTab,
+} from '@/components/settings/more-tabs';
 import { RequireAuth } from '@/components/auth/require-auth';
 
-/** S09 · Settings. Account + notifications now; the other tabs arrive in later phases. */
+/** S09 · Settings: every tab is live. ?tab=<id> opens a tab directly. */
 export default function SettingsPage() {
   return (
     <RequireAuth>
-      <Settings />
+      <Suspense>
+        <Settings />
+      </Suspense>
     </RequireAuth>
   );
 }
@@ -24,11 +34,11 @@ export default function SettingsPage() {
 const TABS = [
   { id: 'account', label: 'Account', ready: true },
   { id: 'notifications', label: 'Notifications', ready: true },
-  { id: 'payments', label: 'Payment methods', ready: false },
-  { id: 'payouts', label: 'Payout method', ready: false },
-  { id: 'alerts', label: 'Task alerts', ready: false },
-  { id: 'verification', label: 'Verification', ready: false },
-  { id: 'close', label: 'Close account', ready: false },
+  { id: 'payments', label: 'Payment methods', ready: true },
+  { id: 'payouts', label: 'Payout method', ready: true },
+  { id: 'alerts', label: 'Task alerts', ready: true },
+  { id: 'verification', label: 'Verification', ready: true },
+  { id: 'close', label: 'Close account', ready: true },
 ] as const;
 
 const TYPE_LABELS: Record<string, string> = {
@@ -45,7 +55,10 @@ const CHANNELS = ['in_app', 'push', 'email', 'sms'] as const;
 const CHANNEL_LABELS = { in_app: 'In-app', push: 'Push', email: 'Email', sms: 'SMS' };
 
 function Settings() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('account');
+  const params = useSearchParams();
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>(
+    (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'account') as (typeof TABS)[number]['id'],
+  );
   return (
     <PageShell>
       <h1 className="text-2xl font-bold text-navy-700">Settings</h1>
@@ -71,7 +84,21 @@ function Settings() {
             </button>
           ))}
         </nav>
-        {tab === 'account' ? <AccountTab /> : <NotificationsTab />}
+        {tab === 'account' ? (
+          <AccountTab />
+        ) : tab === 'alerts' ? (
+          <AlertsTab />
+        ) : tab === 'payments' ? (
+          <PaymentsTab />
+        ) : tab === 'payouts' ? (
+          <PayoutsTab />
+        ) : tab === 'verification' ? (
+          <VerificationTab />
+        ) : tab === 'close' ? (
+          <CloseTab />
+        ) : (
+          <NotificationsTab />
+        )}
       </div>
     </PageShell>
   );

@@ -10,3 +10,6 @@ export * from './dto-tasks';
 export * from './suggest';
 export * from './schemas/offers';
 export * from './schemas/money';
+export * from './schemas/changes';
+export * from './schemas/alerts';
+export * from './geohash';

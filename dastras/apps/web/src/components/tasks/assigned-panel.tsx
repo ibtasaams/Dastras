@@ -22,6 +22,7 @@ import { Card, Spinner, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { RatingLine } from '@/components/ui/stars';
 import { DisputeDialog } from './dispute-dialog';
+import { ChangeBanners, NeedAChange } from './change-requests';
 
 const STEPS = ['Assigned', 'Payment held', 'Payment requested', 'Released'] as const;
 
@@ -48,6 +49,7 @@ export function AssignedPanel({ task }: { task: TaskDetail }) {
 
   return (
     <div className="space-y-6">
+      <ChangeBanners task={task} />
       <Card className="space-y-5">
         <ol className="grid grid-cols-4 gap-2" aria-label="Payment progress">
           {STEPS.map((s, i) => (
@@ -168,6 +170,7 @@ export function AssignedPanel({ task }: { task: TaskDetail }) {
         />
       </Card>
 
+      <NeedAChange task={task} />
       {task.status === 'CLOSED' && <ReviewCard task={task} />}
     </div>
   );

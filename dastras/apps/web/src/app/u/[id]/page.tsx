@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, PageShell, Spinner } from '@/components/ui/field';
+import { BookAgain } from '@/components/rebooking/rebooking';
 import { RatingLine, Stars } from '@/components/ui/stars';
 
 const BADGE_ICON: Record<Badge['type'], typeof BadgeCheck> = {
@@ -255,6 +256,7 @@ export default function ProfilePage() {
               >
                 Request a quote
               </Link>
+              <BookAgain taskerId={p.id} name={p.displayName.split(' ')[0]!} />
             </Card>
           )}
           <Card>

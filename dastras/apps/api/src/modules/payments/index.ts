@@ -15,6 +15,7 @@ import { acceptOffer, acceptQuote } from './accept';
 import { releasePayment, remindToRelease, requestPayment } from './completion';
 import { MockWallet } from './mock-wallet';
 import { myCredits, myEarnings, myPayments, myPayouts, receipt } from './queries';
+import { completionStats, currentFeeRules, earningsLast30Days, tierFor } from './fees';
 
 const uuid = z.string().uuid();
 const REMIND_EVERY_S = 24 * 3600;
@@ -122,6 +123,53 @@ export function paymentsRouter(ctx: Ctx): Router {
     auth.requireAuth,
     ah(async (req, res) => void res.json(await myCredits(db, req.user!.id))),
   );
+  // S24 tier card (§19.2): current tier, progress to the next, completion over the last 20.
+  router.get(
+    '/me/tier',
+    auth.requireAuth,
+    ah(async (req, res) => {
+      const uid = req.user!.id;
+      const [rules, earned30d, completion, stats] = await Promise.all([
+        currentFeeRules(db),
+        earningsLast30Days(db, uid),
+        completionStats(db, uid, 'tasker'),
+        db
+          .selectFrom('user_stats')
+          .select(['offers_sent', 'offers_won', 'tasks_completed', 'rating_sum', 'rating_count'])
+          .where('user_id', '=', uid)
+          .where('role', '=', 'tasker')
+          .executeTakeFirst(),
+      ]);
+      const rating = completion.rate ?? 1;
+      const tiers = [...rules.tiers].sort((a, b) => a.minEarnings - b.minEarnings);
+      const current = tierFor(tiers, earned30d, rating);
+      const next = tiers.find((t) => t.minEarnings > current.minEarnings) ?? null;
+      const sent = stats?.offers_sent ?? 0;
+      const won = stats?.offers_won ?? 0;
+      res.json({
+        tier: { name: current.name, rateBps: current.rateBps },
+        next: next
+          ? {
+              name: next.name,
+              rateBps: next.rateBps,
+              minEarnings: next.minEarnings,
+              minCompletion: next.minCompletion,
+              remaining: Math.max(0, next.minEarnings - earned30d),
+            }
+          : null,
+        earned30d,
+        completion: { rate: completion.rate, total: completion.total, cancelled: completion.bad },
+        offersSent: sent,
+        offersWon: won,
+        winRate: sent ? won / sent : null,
+        tasksCompleted: stats?.tasks_completed ?? 0,
+        rating: stats?.rating_count ? stats.rating_sum / stats.rating_count : null,
+        ratingCount: stats?.rating_count ?? 0,
+        tiers: tiers.map((t) => ({ name: t.name, rateBps: t.rateBps, minEarnings: t.minEarnings })),
+      });
+    }),
+  );
+
   router.get(
     '/me/wallet',
     auth.requireAuth,

@@ -13,7 +13,8 @@
     "test": "pnpm -r test",
     "e2e": "playwright test",
     "db:migrate": "pnpm --filter @dastras/api db:migrate",
-    "db:seed": "pnpm --filter @dastras/api db:seed"
+    "db:seed": "pnpm --filter @dastras/api db:seed",
+    "db:demo-clean": "pnpm --filter @dastras/api db:demo-clean"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

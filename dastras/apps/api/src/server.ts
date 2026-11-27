@@ -11,6 +11,7 @@ import { LocalDiskStorage } from './adapters/storage';
 import { ConsoleSms } from './adapters/sms';
 import { createSocketServer } from './realtime/socket';
 import { OutboxDispatcher } from './modules/notifications/dispatcher';
+import { JobRunner } from './modules/jobs';
 import type { Emit } from './http/context';
 
 async function main(): Promise<void> {
@@ -69,6 +70,9 @@ async function main(): Promise<void> {
   // here (no Redis needed for the demo). With REDIS_URL set it could move to worker.ts.
   const dispatcher = new OutboxDispatcher(db, kv, sms, realtime.emit);
   dispatcher.start(1000);
+  // §20 timers: a once-a-minute sweeper (no Redis → no BullMQ; see modules/jobs).
+  const jobs = new JobRunner(db, kv);
+  jobs.start(60_000);
   server.listen(cfg.PORT, () => {
     logger.info(`api listening on http://localhost:${cfg.PORT}`);
     if (cfg.OTP_TEST_MODE) logger.warn('OTP_TEST_MODE is on: code 123456 works for every number');
@@ -77,6 +81,7 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down`);
     dispatcher.stop();
+    jobs.stop();
     await realtime.io.close();
     server.close();
     await Promise.allSettled([db.destroy(), redis?.quit()]);

@@ -14,6 +14,10 @@ import { notificationsRouter } from './notifications';
 import { alertsRouter } from './alerts';
 import { disputesRouter } from './disputes';
 import { adminRouter } from './admin';
+import { changesRouter } from './changes';
+import { invitesRouter } from './invites';
+import { rebookingRouter } from './rebooking';
+import { accountRouter } from './account';
 
 /**
  * Mount points under /api/v1. Most modules own several top-level paths (§22: /tasks, /me/tasks,
@@ -35,5 +39,9 @@ export function moduleRouters(deps: Ctx): [string, Router][] {
     ['/', notificationsRouter(deps)],
     ['/', alertsRouter(deps)],
     ['/', disputesRouter(deps)],
+    ['/', changesRouter(deps)],
+    ['/', invitesRouter(deps)],
+    ['/', rebookingRouter(deps)],
+    ['/', accountRouter(deps)],
   ];
 }

@@ -14,8 +14,8 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 | 5 | Accept & pay, release, reviews | **Done**: 10 HTTP tests (canonical 2,500 → 2,649 → 2,250 / 399, replayed key = 1 charge, 402 changes nothing, 10 parallel accepts → 1 winner, payout held for ID, double-blind reviews, credits) + Playwright two-browser happy path, green against Neon |
 | 6 | Realtime messages + notifications | **Done**: 6 tests (dispatcher once-only, prefs, poison-row backoff, participant-only rooms/messages, masking until assigned, read receipts) + Playwright live notification and two-browser chat, green against Neon |
 | 7 | Admin core + disputes | **Done**: 8 tests (403 on every admin route, audit on every mutation, §18 split 2,000/1,000 + full refund + misconduct balance, release blocked while disputed, two-person credits, verification releases HELD_ID payout, moderation remove+warn, LIMITED blocks offers) + Playwright admin flow (S26 apply → S32 dispute → A05 approve → A07 decide → A08 Balanced: Rs 0.00), green against Neon |
-| 8 | Price increase, reschedule, cancel, jobs | Not started (after the demo cut line) |
-| 9 | Polish: Urdu/RTL, alerts, tiers, invites, rebooking | Not started (after the demo cut line) |
+| 8 | Price increase, reschedule, cancel, jobs | **Done**: 11 HTTP tests (customer increase charged + held + locked rate at release, key replay, tasker request/decline/approve, limit 3 → 422, tasker after request-payment → 403, after release → 409; reschedule accept/decline/past date; every cancellation responsibility → right ledger entry, trial balance 0; reject → A06 escalation → audited admin resolve with fee waived; withdraw rules; auto-accept at 48 h is a no-op once answered; task/offer expiry; reconcile) |
+| 9 | Polish: Urdu/RTL, alerts, tiers, invites, rebooking | **Done (Urdu partial)**: S24 tier card; task alerts (§19.6) with S09 tab + S19 “Alert me”; S12 Invite Taskers (recommended + invites); rebooking (past customers, Book again, private offers in chat, 24 h auto-decline; Rs 49 + 3% at accept/release); geohash map clustering with price pins; error boundary, not-found, SSR metadata/OG for task + profile pages; اردو/EN toggle with RTL (header + home). Tests: alert matching (keyword, category, mode, radius, owner), invites, rebooking fees + ledger 0, auto-decline, geohash |
 | 10 | Demo hardening + review | Not started |
 
 ## Phase 0 audit (teammate UI, §15)
@@ -101,10 +101,21 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 65. Admin UI asks for a reason with a prompt on every mutation; the API rejects mutations without one (audit_log reason is NOT NULL).
 66. Moderation “remove” hides questions; other content stays masked (it was never shown with contact details). “Remove + warn” also moves the author ACTIVE → WARNED and writes account_actions.
 
+67. **§20 timers without Redis**: a once-a-minute sweeper (`apps/api/src/modules/jobs`) reads due rows straight from their timestamps (expires_at, payment_requested_at, created_at + 48 h …) instead of BullMQ delayed jobs. Rescheduling can’t leave a stale job, a restart loses nothing, and every handler re-checks state in its own transaction. Daily jobs (payout.batch 10:00 PKT, ledger.reconcile) run once per day via a KV key. `POST /admin/dev/time-travel {job, id}` fires one job now (not in production, audited).
+68. Price increases: PENDING + APPROVED count toward the limit of 3; one pending Tasker request at a time; Customer increases are charged from the wallet only (no credits) and update price_current, price_increase_count and the hold amount.
+69. Cancellation reason `other` makes the requester responsible; `mutual_agreement` defaults to the Customer (§16.4). Requests are only possible while ASSIGNED (after Request payment → release or dispute). Rejection escalates at once to A06, where staff cancel (choose responsible, optionally waive) or keep the task going; both are audited. A waived fee moves the money as “nobody responsible” but keeps the responsible party for completion stats.
+70. Reschedule accepted → due_date + time_of_day updated and date_type = on. Only while ASSIGNED.
+71. `pnpm db:demo-clean` cancels OPEN tasks that aren’t seeded demo tasks (e2e leftovers) through the normal owner-cancel transition, then re-runs the seed. Nothing is deleted.
+72. Language: a light client-side en/ur dictionary (lib/i18n.tsx) instead of next-intl for now; it covers the header and home page. Prices keep Western digits.
+
+73. **Task alerts without Redis (§19.6)**: the inverted index is two GIN indexes on task_alerts (keywords, category_ids); matching is one SQL query (keyword overlap OR category, mode, ST_DWithin radius, owner excluded, < 20 task.alert notifications in 24 h) run by the outbox dispatcher when it delivers task.posted. Keywords and task words go through the same tokenizer + light stemmer (shared `alertWords`). Dedupe key alert:{user}:{task}.
+74. **Invites**: max 10 per task; only for public OPEN tasks; recommendation = skill (category or parent slug) within 50 km, ranked by distance, rating, jobs done and ID badge.
+75. **Rebooking**: only between people with a finished task (contacts.completed_tasks ≥ 1). A Tasker's private offer creates a private OPEN task through a new system transition (create_private, event data records who offered) plus a PENDING offer (72 h); the Customer accepts through the normal §19.5 transaction, where is_rebooking gives the Rs 49 connection fee and the 3% repeat rate. A Customer's “Book again” creates a rebooking request (auto-declined after 24 h by the sweeper).
+76. **Map clustering (§19.7)**: geohash prefix by zoom (3–6 chars, none at ≥ 15) computed in the browser over the loaded feed page; clusters zoom in on click.
+
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.
-- Increase price / Reschedule / Cancel / Report a problem on S15/S23 are hidden until Phases 7–8.
 - e2e runs post real tasks into the app DB (`neondb`); Phase 10 demo reset will clean them.
 - The Playwright sign-up test (`e2e/auth.spec.ts`) skips itself until the API runs with a database.
 

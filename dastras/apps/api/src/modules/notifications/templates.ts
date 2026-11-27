@@ -5,6 +5,7 @@
 import type { DB } from '../../db/client';
 import { formatRs } from '@dastras/shared';
 import { displayName } from '../users/serialize';
+import { matchAlerts } from '../alerts';
 
 export type Channel = 'in_app' | 'push' | 'email' | 'sms';
 /** notification_prefs "type" the user toggles in S09. */
@@ -78,8 +79,72 @@ export const TEMPLATES: Record<string, (db: DB, p: P, outboxId: string) => Promi
         dedupeKey: `task.invited:${s(p.invitedTaskerId)}:${s(p.taskId)}`,
       });
     }
+    // §19.6 task alerts (dedupe alert:{user}:{task}; 20 a day per user inside matchAlerts).
+    for (const uid of await matchAlerts(db, s(p.taskId))) {
+      if (uid === p.invitedTaskerId) continue;
+      notes.push({
+        userId: uid,
+        type: 'task.alert',
+        prefType: 'task_alerts',
+        channels: ['in_app', 'push', 'email'],
+        title: `New task: ${title}`,
+        body: 'It matches one of your task alerts.',
+        link: `/tasks/${s(p.taskId)}`,
+        dedupeKey: `alert:${uid}:${s(p.taskId)}`,
+      });
+    }
     return notes;
   },
+  // Rebooking (S27)
+  'rebook.requested': async (db, p) => [
+    {
+      userId: s(p.taskerId),
+      type: 'rebook.requested',
+      prefType: 'offers',
+      channels: ['in_app', 'push', 'sms'],
+      title: `${await nameOf(db, s(p.customerId))} wants to book you again`,
+      body: 'Send them a private offer within 24 hours.',
+      link: `/messages?c=${s(p.conv)}`,
+      dedupeKey: `rebook.requested:${s(p.taskerId)}:${s(p.rebookingId)}`,
+    },
+  ],
+  'rebook.offered': async (db, p) => [
+    {
+      userId: s(p.customerId),
+      type: 'rebook.offered',
+      prefType: 'offers',
+      channels: ['in_app', 'push', 'email'],
+      title: `${await nameOf(db, s(p.taskerId))} sent you a private offer: ${formatRs(Number(p.price))}`,
+      body: await taskTitle(db, s(p.taskId)),
+      link: `/tasks/${s(p.taskId)}/accept/${s(p.offerId)}`,
+      dedupeKey: `rebook.offered:${s(p.customerId)}:${s(p.offerId)}`,
+    },
+  ],
+  'rebook.declined': async (db, p) => [
+    {
+      userId: s(p.customerId),
+      type: 'rebook.declined',
+      prefType: 'offers',
+      channels: ['in_app'],
+      title: `${await nameOf(db, s(p.taskerId))} can’t take your rebooking`,
+      body: 'Post the task publicly to get offers from other Taskers.',
+      link: '/post',
+      dedupeKey: `rebook.declined:${s(p.customerId)}:${s(p.rebookingId)}`,
+    },
+  ],
+  // S12 "Invite Taskers" after posting.
+  'task.invited': async (db, p) => [
+    {
+      userId: s(p.taskerId),
+      type: 'task.invited',
+      prefType: 'task_alerts',
+      channels: ['in_app', 'push', 'sms'],
+      title: `${await nameOf(db, s(p.ownerId))} invited you to make an offer`,
+      body: await taskTitle(db, s(p.taskId)),
+      link: `/tasks/${s(p.taskId)}`,
+      dedupeKey: `task.invited:${s(p.taskerId)}:${s(p.taskId)}`,
+    },
+  ],
   'question.asked': async (db, p) => [
     {
       userId: s(p.ownerId),
@@ -266,6 +331,45 @@ export const TEMPLATES: Record<string, (db: DB, p: P, outboxId: string) => Promi
       dedupeKey: `verification.decided:${s(p.userId)}:${id}`,
     },
   ],
+  // Phase 8: price increase / reschedule / cancellation updates (one row per change).
+  'task.change': async (_db, p, id) => [
+    {
+      userId: s(p.recipientId),
+      type: s(p.kind),
+      prefType: s(p.kind).startsWith('price') ? 'payments' : 'task_activity',
+      channels: ['in_app', 'push', 'email'],
+      title: s(p.title),
+      body: s(p.body),
+      link: `/tasks/${s(p.taskId)}`,
+      dedupeKey: `${s(p.kind)}:${s(p.recipientId)}:${id}`,
+    },
+  ],
+  // §20 release.reminder (+24 h, +48 h): nth reminder deduped per task.
+  'release.reminder': async (db, p) => [
+    {
+      userId: s(p.ownerId),
+      type: 'release.reminder',
+      prefType: 'payments',
+      channels: ['in_app', 'push', 'email'],
+      title: `Please release payment for ${await taskTitle(db, s(p.taskId))}`,
+      body: 'The Tasker asked for payment. Check the work, then release it.',
+      link: `/tasks/${s(p.taskId)}`,
+      dedupeKey: `release.reminder:${s(p.ownerId)}:${s(p.taskId)}:${s(p.n)}`,
+    },
+  ],
+  // §20 task.expire: "Post a similar task".
+  'task.expired': async (db, p) => [
+    {
+      userId: s(p.ownerId),
+      type: 'task.expired',
+      prefType: 'task_activity',
+      channels: ['in_app', 'email'],
+      title: `${await taskTitle(db, s(p.taskId))} expired`,
+      body: 'Nobody was assigned in time. Post a similar task to get new offers.',
+      link: `/tasks/${s(p.taskId)}`,
+      dedupeKey: `task.expired:${s(p.ownerId)}:${s(p.taskId)}`,
+    },
+  ],
   'message.created': async (db, p) => {
     // In-app message notifications are batched: at most one per conversation per 2 minutes.
     const window = Math.floor(Date.now() / 120_000);
@@ -325,6 +429,9 @@ export const LIVE_EVENTS: Record<string, (p: P) => { room: string; event: string
     },
   ],
   'review.published': (p) => [
+    { room: `task:${s(p.taskId)}`, event: 'task:updated', data: { taskId: p.taskId } },
+  ],
+  'task.change': (p) => [
     { room: `task:${s(p.taskId)}`, event: 'task:updated', data: { taskId: p.taskId } },
   ],
 };

@@ -15,6 +15,9 @@ import { signedFileUrl } from '../trust/private-files';
 import { decideDispute, lapseDispute } from '../disputes/service';
 import { disputeView } from '../disputes';
 import { displayName } from '../users/serialize';
+import { ResolveCancellationSchema } from '@dastras/shared';
+import { cancellationQueue, resolveCancellation } from '../changes/service';
+import { JOB_NAMES, runJob } from '../jobs';
 import {
   accountAction,
   approveCredit,
@@ -419,6 +422,117 @@ export function adminRouter(ctx: Ctx): Router {
         reason: body.reason,
       });
       res.status(204).end();
+    }),
+  );
+
+  // A06 cancellations (escalated requests)
+  router.get(
+    '/cancellations',
+    auth.requireRole('support', 'admin', 'dispute'),
+    ah(async (_req, res) => void res.json(await cancellationQueue(db))),
+  );
+  router.post(
+    '/cancellations/:id/resolve',
+    auth.requireRole('support', 'admin', 'dispute'),
+    ah(async (req, res) => {
+      const body = ResolveCancellationSchema.parse(req.body);
+      await resolveCancellation(db, {
+        requestId: uuid.parse(req.params.id),
+        adminId: me(req),
+        outcome: body.outcome,
+        responsible: body.responsible,
+        waiveFee: body.waiveFee,
+        reason: body.reason,
+      });
+      res.status(204).end();
+    }),
+  );
+
+  // A10 support tickets (minimal: list + close)
+  router.get(
+    '/tickets',
+    auth.requireRole('support', 'admin'),
+    ah(async (_req, res) => {
+      const rows = await db
+        .selectFrom('support_tickets as s')
+        .leftJoin('tasks as t', 't.id', 's.task_id')
+        .select([
+          's.id',
+          's.subject',
+          's.body',
+          's.source',
+          's.status',
+          's.task_id',
+          's.created_at',
+          't.title as task_title',
+        ])
+        .orderBy('s.created_at', 'desc')
+        .limit(100)
+        .execute();
+      res.json(
+        rows.map((r) => ({
+          id: r.id,
+          subject: r.subject,
+          body: r.body,
+          source: r.source,
+          status: r.status,
+          taskId: r.task_id,
+          taskTitle: r.task_title,
+          createdAt: r.created_at.toISOString(),
+        })),
+      );
+    }),
+  );
+  router.post(
+    '/tickets/:id/close',
+    auth.requireRole('support', 'admin'),
+    ah(async (req, res) => {
+      const { reason } = z.object({ reason: Reason }).parse(req.body);
+      const id = uuid.parse(req.params.id);
+      await db.transaction().execute(async (trx) => {
+        const before = await trx
+          .selectFrom('support_tickets')
+          .select('status')
+          .where('id', '=', id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!before) throw new DomainError('NOT_FOUND', 'Ticket not found', 404);
+        await trx
+          .updateTable('support_tickets')
+          .set({ status: 'CLOSED', updated_at: new Date() })
+          .where('id', '=', id)
+          .execute();
+        await audit(trx, {
+          adminId: me(req),
+          action: 'ticket.close',
+          target: `support_ticket:${id}`,
+          before,
+          after: { status: 'CLOSED' },
+          reason,
+        });
+      });
+      res.status(204).end();
+    }),
+  );
+
+  // Dev-only time travel (§20): fire one job now. Disabled in production.
+  router.post(
+    '/dev/time-travel',
+    auth.requireRole('admin'),
+    ah(async (req, res) => {
+      if (config.nodeEnv === 'production') throw new DomainError('NOT_FOUND', 'Not available', 404);
+      const body = z
+        .object({ job: z.enum(JOB_NAMES), id: z.string().uuid().optional() })
+        .parse(req.body);
+      const result = await runJob(db, body.job, body.id);
+      await audit(db, {
+        adminId: me(req),
+        action: 'dev.time_travel',
+        target: `${body.job}:${body.id ?? '-'}`,
+        after: result,
+        reason: 'Demo time travel',
+      });
+      res.json(result ?? {});
     }),
   );
 

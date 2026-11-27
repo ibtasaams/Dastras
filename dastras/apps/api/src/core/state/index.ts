@@ -12,7 +12,14 @@ import type {
   Task,
   TaskUpdate,
 } from '../../db/types';
-import { create, transition, type Actor, type TransitionOptions, type Trx } from './engine';
+import {
+  SYSTEM,
+  create,
+  transition,
+  type Actor,
+  type TransitionOptions,
+  type Trx,
+} from './engine';
 import {
   AccountMachine,
   CancellationMachine,
@@ -41,6 +48,11 @@ type Values<T extends keyof Database> = Omit<Insertable<Database[T]>, 'status'>;
 // Tasks
 export const createTask = (trx: Trx, values: Values<'tasks'>, actor: Actor) =>
   create<Task>(trx, TaskMachine, 'create', values, actor);
+export const createPrivateTask = (
+  trx: Trx,
+  values: Values<'tasks'>,
+  data: Record<string, unknown>,
+) => create<Task>(trx, TaskMachine, 'create_private', values, SYSTEM, { data });
 export const transitionTask = (
   trx: Trx,
   taskId: string,
@@ -165,5 +177,10 @@ export const transitionAccount = (
 ) => transition<Row>(trx, AccountMachine, userId, event, actor, opts);
 export const createRebooking = (trx: Trx, values: Values<'rebooking_requests'>, actor: Actor) =>
   create<Row>(trx, RebookingMachine, 'request', values, actor);
-export const transitionRebooking = (trx: Trx, id: string, event: string, actor: Actor) =>
-  transition<Row>(trx, RebookingMachine, id, event, actor);
+export const transitionRebooking = (
+  trx: Trx,
+  id: string,
+  event: string,
+  actor: Actor,
+  opts?: TransitionOptions,
+) => transition<Row>(trx, RebookingMachine, id, event, actor, opts);

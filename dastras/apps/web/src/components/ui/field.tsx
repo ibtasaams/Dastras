@@ -78,9 +78,22 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-export function PageShell({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
+export function PageShell({
+  children,
+  narrow,
+  wide,
+}: {
+  children: ReactNode;
+  narrow?: boolean;
+  wide?: boolean;
+}) {
   return (
-    <div className={cn('mx-auto px-4 py-8 sm:px-6 sm:py-12', narrow ? 'max-w-lg' : 'max-w-5xl')}>
+    <div
+      className={cn(
+        'mx-auto px-4 py-8 sm:px-6 sm:py-12',
+        narrow ? 'max-w-lg' : wide ? 'max-w-7xl' : 'max-w-5xl',
+      )}
+    >
       {children}
     </div>
   );
