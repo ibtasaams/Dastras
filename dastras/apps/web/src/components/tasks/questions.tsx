@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import type { QuestionDTO, TaskDetail } from '@dastras/shared';
 import { api, errorMessage } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, useViewer } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -19,10 +19,12 @@ export function QuestionsSection({ task }: { task: TaskDetail }) {
   const qc = useQueryClient();
   const pathname = usePathname();
   const { status, user } = useAuth();
-  const key = ['questions', task.id];
+  const { ready, viewerKey } = useViewer();
+  const key = ['questions', task.id, viewerKey];
   const list = useQuery({
     queryKey: key,
     queryFn: () => api<QuestionDTO[]>(`/tasks/${task.id}/questions`),
+    enabled: ready,
   });
   const [body, setBody] = useState('');
 

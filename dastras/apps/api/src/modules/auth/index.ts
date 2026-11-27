@@ -12,6 +12,7 @@ import type { Ctx } from '../../http/context';
 import { ah } from '../../core/auth';
 import { DomainError } from '../../core/errors';
 import { loadSessionUser } from '../users/serialize';
+import { MOCK_WALLET_START_BALANCE, MockWallet } from '../payments/mock-wallet';
 import { OtpService, RESEND_AFTER_S } from './otp';
 import {
   REFRESH_COOKIE,
@@ -108,6 +109,14 @@ export function authRouter(ctx: Ctx): Router {
             ])
             .onConflict((oc) => oc.columns(['user_id', 'role']).doNothing())
             .execute();
+          // Demo only: new accounts get the same MockWallet balance as the seed users.
+          if (config.otpTestMode) {
+            await new MockWallet(trx).fund(
+              created.id,
+              MOCK_WALLET_START_BALANCE,
+              `signup-fund:${created.id}`,
+            );
+          }
           return created.id;
         });
       }

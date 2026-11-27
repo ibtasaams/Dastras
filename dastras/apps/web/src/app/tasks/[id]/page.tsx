@@ -1,22 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  Calendar,
-  Check,
-  Laptop,
-  Lightbulb,
-  MapPin,
-  MoreHorizontal,
-  ShieldCheck,
-  Tag,
-} from 'lucide-react';
+import { Calendar, Check, Laptop, MapPin, MoreHorizontal, ShieldCheck, Tag } from 'lucide-react';
 import type { TaskDetail } from '@dastras/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useViewer } from '@/lib/auth';
 import { formatRs, timeAgo, whenLabel } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
@@ -26,6 +18,8 @@ import { RatingLine } from '@/components/ui/stars';
 import { StatusPill } from '@/components/tasks/task-card';
 import { QuestionsSection } from '@/components/tasks/questions';
 import { StaticPinMap } from '@/components/map';
+import { OwnerOffers, TaskerOfferPanel } from '@/components/offers/offers-panel';
+import { AssignedPanel } from '@/components/tasks/assigned-panel';
 
 const TIMELINE = [
   { key: 'OPEN', label: 'Open' },
@@ -42,9 +36,14 @@ function stepIndex(status: TaskDetail['status']): number {
 /** S12 (owner) / S20 (Tasker) / S04 (logged out) · Task page. */
 export default function TaskPage() {
   const { id } = useParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['task', id], queryFn: () => api<TaskDetail>(`/tasks/${id}`) });
+  const { ready, viewerKey } = useViewer();
+  const q = useQuery({
+    queryKey: ['task', id, viewerKey],
+    queryFn: () => api<TaskDetail>(`/tasks/${id}`),
+    enabled: ready,
+  });
 
-  if (q.isLoading) {
+  if (!ready || q.isLoading) {
     return (
       <PageShell>
         <div className="flex justify-center py-20 text-navy-700">
@@ -152,7 +151,10 @@ function TaskView({ task }: { task: TaskDetail }) {
             )}
           </Card>
 
-          {isOwner && task.status === 'OPEN' && <WaitingForOffers task={task} />}
+          {(isOwner || task.viewer.isAssignedTasker) && task.priceCurrent !== null && (
+            <AssignedPanel task={task} />
+          )}
+          {isOwner && task.status === 'OPEN' && <OwnerOffers task={task} />}
           {task.status !== 'DRAFT' && <QuestionsSection task={task} />}
         </div>
 
@@ -168,6 +170,7 @@ function TaskView({ task }: { task: TaskDetail }) {
               Payment is protected and held by a licensed payment partner until the job is done.
             </p>
           </Card>
+          {!isOwner && <TaskerOfferPanel task={task} />}
           {!isOwner && <PosterCard task={task} />}
         </aside>
       </div>
@@ -230,8 +233,8 @@ function DraftBanner({ task }: { task: TaskDetail }) {
   const qc = useQueryClient();
   const post = useMutation({
     mutationFn: () => api<TaskDetail>(`/tasks/${task.id}/post`, { method: 'POST' }),
-    onSuccess: (t) => {
-      qc.setQueryData(['task', task.id], t);
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['task', task.id] });
       toast.success('Your task is live');
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -264,8 +267,8 @@ function MoreOptions({ task }: { task: TaskDetail }) {
   });
   const cancel = useMutation({
     mutationFn: () => api<TaskDetail>(`/tasks/${task.id}/cancel`, { method: 'POST' }),
-    onSuccess: (t) => {
-      qc.setQueryData(['task', task.id], t);
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['task', task.id] });
       setConfirmCancel(false);
       toast.success('Task cancelled. No fees were charged.');
     },
@@ -352,36 +355,7 @@ function MoreOptions({ task }: { task: TaskDetail }) {
   );
 }
 
-function WaitingForOffers({ task }: { task: TaskDetail }) {
-  return (
-    <Card className="space-y-3">
-      <h2 className="text-lg font-bold text-navy-700">Waiting for offers</h2>
-      <p className="text-sm text-muted">
-        Taskers nearby can now see your task. You’ll be notified when offers arrive.
-      </p>
-      <ul className="space-y-2 text-sm text-navy-700">
-        {[
-          'Answer questions quickly. Taskers offer more when details are clear.',
-          'Add photos so Taskers can price the job accurately.',
-          'If no offers arrive in a day, consider raising your budget.',
-        ].map((t) => (
-          <li key={t} className="flex gap-2">
-            <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden /> {t}
-          </li>
-        ))}
-      </ul>
-      <Link
-        href={`/post?edit=${task.id}`}
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
-      >
-        Increase budget
-      </Link>
-    </Card>
-  );
-}
-
 function PosterCard({ task }: { task: TaskDetail }) {
-  const pathname = usePathname();
   return (
     <Card className="space-y-3">
       <p className="text-sm text-muted">Posted by</p>
@@ -397,14 +371,6 @@ function PosterCard({ task }: { task: TaskDetail }) {
           )}
         </div>
       </Link>
-      {!task.viewer.loggedIn && task.status === 'OPEN' && (
-        <Link
-          href={`/login?next=${encodeURIComponent(pathname)}`}
-          className={buttonVariants({ size: 'lg', className: 'w-full' })}
-        >
-          Log in to make an offer
-        </Link>
-      )}
     </Card>
   );
 }

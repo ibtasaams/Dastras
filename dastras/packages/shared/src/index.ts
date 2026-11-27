@@ -8,3 +8,5 @@ export * from './schemas/auth';
 export * from './schemas/tasks';
 export * from './dto-tasks';
 export * from './suggest';
+export * from './schemas/offers';
+export * from './schemas/money';

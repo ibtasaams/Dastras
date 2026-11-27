@@ -3,7 +3,18 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, LogOut, Menu, MessageCircle, Settings, User, Wrench, X } from 'lucide-react';
+import {
+  Bell,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Settings,
+  User,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
@@ -116,6 +127,14 @@ export function SiteHeader() {
                       icon={Wrench}
                       label={user.taskerSetupDone ? 'Edit Tasker profile' : 'Become a Tasker'}
                     />
+                    {user.taskerSetupDone && (
+                      <MenuLink
+                        href="/tasker/dashboard"
+                        icon={LayoutDashboard}
+                        label="Tasker dashboard"
+                      />
+                    )}
+                    <MenuLink href="/payments" icon={CreditCard} label="Payments" />
                     <MenuLink href="/settings" icon={Settings} label="Settings" />
                     <button
                       role="menuitem"

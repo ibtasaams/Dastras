@@ -10,8 +10,8 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 | 1 | Schema, state machines, ledger, fees | **Done**: verified against Neon (migrate, seed ×2, every §16 transition, ledger property test, canonical Rs 2,500 → 2,649 → 2,250 → 399) |
 | 2 | Auth (OTP), onboarding, profiles, shell | **Done**: HTTP tests + Playwright sign-up (mobile + desktop) green against Neon |
 | 3 | Post, browse, task page, Q&A, masking | **Done**: 40 masking tests, 16 HTTP tests (feed sorts/keyset over 60 tasks, radius, filters, redaction, lowball, questions) and Playwright post flow with login in the middle, all green against Neon |
-| 4 | Offers, ranking, Top Offer | Not started |
-| 5 | Accept & pay, release, reviews | Not started |
+| 4 | Offers, ranking, Top Offer | **Done**: 16 tests (ranking, lowball edges, preview tiers, revisions, extend, masking, Top Offer rule) + Playwright two-user offer flow, green against Neon |
+| 5 | Accept & pay, release, reviews | **Done**: 10 HTTP tests (canonical 2,500 → 2,649 → 2,250 / 399, replayed key = 1 charge, 402 changes nothing, 10 parallel accepts → 1 winner, payout held for ID, double-blind reviews, credits) + Playwright two-browser happy path, green against Neon |
 | 6 | Realtime messages + notifications | Not started |
 | 7 | Admin core + disputes | Not started |
 | 8 | Price increase, reschedule, cancel, jobs | Not started (after the demo cut line) |
@@ -74,11 +74,27 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 38. Categories carry `keywords`; the S10 category suggestion runs in the browser (`suggestCategory` in shared).
 39. pg DATE columns are returned as `YYYY-MM-DD` strings (parsing to JS Date shifted the day in PKT).
 40. Demo seed adds 3 customers (Hamza, Sana, Fatima) and 42 OPEN tasks with fixed ids (idempotent). The bulk insert lives in `core/state/seed-tasks.ts` because it writes status. Tests seed without demo tasks.
+41. **Ranking (§19.3)**: price fit is a log-normal curve around the budget (geometric mean with the category median once ≥ 20 accepted offers exist), σ = 0.35. All features come from one SQL query per task; rank_score + is_top are written in one UPDATE (rank columns only). Top Offer only with ≥ 2 live offers.
+42. **Lazy offer expiry**: reading a task’s offers moves overdue PENDING offers to EXPIRED through the state machine and re-ranks, so Top Offer never points at an expired offer. Phase 8’s job does the same proactively.
+43. Extending a still-pending offer is an `update` (new expiry); extending an EXPIRED one is the §16.2 `extend` transition.
+44. offers_count counts non-withdrawn offers (+1 on submit, −1 on withdraw).
+45. Lowball = amount < 50% of budget AND < p10 of accepted offers (same category + city, 90 days, ≥ 20 samples), else category.budget_min.
+46. Offer impressions are logged when the owner views offers, at most once per task per viewer per 10 min (KV throttle).
+47. **Viewer-dependent queries wait for auth**: task/offers/questions queries are disabled until the silent refresh resolves and are keyed by viewer id. Before this, an owner opening their task directly could get the visitor view (found by the offers e2e).
+48. Public replies under an offer reuse `task_questions` with `offer_id` (owner ↔ that Tasker only), masked like questions.
+49. **Idempotency layer** (`core/idempotency.ts`): reserves (user, key) before running, stores only 2xx responses, replays them with `Idempotent-Replay: true`; a different body with the same key → 422; still running → 409; on failure the reservation is deleted so the same key can be retried (e.g. after topping up the wallet).
+50. **Accept**: a failed charge rolls back the whole transaction (payment row, PENDING hold, everything), so §16.3 PENDING→FAILED is never persisted; the client gets 402 and nothing changed. The MockWallet charge key is `accept:{taskId}`, so even a bypass of the HTTP key can’t double-charge.
+51. Release takes the service fee at the LOCKED rate on everything held (price + increases); the bonus is charged separately and passed through with no fee. The released task price (gross) is the earnings_events amount used for tiers.
+52. Payouts: `POST /admin/payouts/run` (finance/admin, audited) pays positive `tasker:*:payable` balances. A Tasker without `id_verified` gets a HELD_ID payout (no ledger entry until sent); Phase 7’s verification approval releases it.
+53. Demo mode (`OTP_TEST_MODE`) funds every new account’s MockWallet with Rs 100,000 at sign-up, like the seed users, so judges can pay.
+54. Reviews: allowed for 14 days after release (or after cancellation-after-assignment). Publishing both adds stars to rating_sum/count; a star without text counts toward the average but isn’t listed.
+55. S14/S16 generate one Idempotency-Key per page/dialog open; buttons stay disabled while pending and after success.
 
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.
-- /messages and /notifications pages arrive in Phase 6; “Make an offer” is hidden until Phase 4.
+- /messages and /notifications pages arrive in Phase 6 (Message buttons on S15/S23 come with them).
+- Increase price / Reschedule / Cancel / Report a problem on S15/S23 are hidden until Phases 7–8.
 - e2e runs post real tasks into the app DB (`neondb`); Phase 10 demo reset will clean them.
 - The Playwright sign-up test (`e2e/auth.spec.ts`) skips itself until the API runs with a database.
 

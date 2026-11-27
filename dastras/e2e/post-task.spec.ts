@@ -68,11 +68,8 @@ test.describe('S10 post a task', () => {
   });
 
   test('a logged-out visitor sees the area but not the address', async ({ page }) => {
-    await page.goto('/browse');
-    await page
-      .getByRole('link', { name: /Fix leaking kitchen tap/ })
-      .first()
-      .click();
+    // Seeded demo task #1 (fixed id): in person, G-11. Other e2e runs add similarly named tasks.
+    await page.goto('/tasks/00000000-0000-4000-8000-000000000001');
     await expect(page.getByText('G-11, Islamabad').first()).toBeVisible();
     await expect(page.getByText(/Exact address/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Log in to ask a question' })).toBeVisible();

@@ -93,3 +93,12 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
 }
+
+/**
+ * For queries whose answer depends on who is asking (owner vs visitor): wait until the silent
+ * login has resolved, and key the cache by viewer so login/logout refetches.
+ */
+export function useViewer(): { ready: boolean; viewerKey: string } {
+  const { status, user } = useAuth();
+  return { ready: status !== 'loading', viewerKey: user?.id ?? 'anon' };
+}

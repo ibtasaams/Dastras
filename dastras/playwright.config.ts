@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
+  // The dev server compiles pages on first hit; give assertions room under parallel load.
+  expect: { timeout: 10_000 },
   fullyParallel: false,
   retries: 0,
   reporter: [['list']],

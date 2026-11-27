@@ -245,3 +245,14 @@ export async function serviceRate(
     isRebooking: ctx.isRebooking,
   });
 }
+
+const caches = new WeakMap<object, FeeRulesCache>();
+/** Shared per-DB cache of the current fee rules (60 s TTL). */
+export function currentFeeRules(db: Executor): Promise<FeeRuleSet> {
+  let c = caches.get(db);
+  if (!c) {
+    c = new FeeRulesCache(db);
+    caches.set(db, c);
+  }
+  return c.get();
+}
