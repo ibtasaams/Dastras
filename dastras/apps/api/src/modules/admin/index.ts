@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import type { AppDeps } from '../../http/app';
+import type { Ctx } from '../../http/context';
 
 /** admin module. TODO: built in a later phase (see docs/IMPLEMENTATION_PLAN.md). */
-export function adminRouter(_deps: AppDeps): Router {
+export function adminRouter(_deps: Ctx): Router {
   void _deps;
   const router = Router();
   return router;

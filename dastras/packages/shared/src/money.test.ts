@@ -26,3 +26,20 @@ describe('money helpers', () => {
     expect(formatBps(950)).toBe('9.5%');
   });
 });
+
+import { normalizePkPhone, formatPkPhone } from './phone';
+
+describe('Pakistani phone numbers', () => {
+  it.each([
+    ['03001234567', '+923001234567'],
+    ['0300 1234567', '+923001234567'],
+    ['0300-123-4567', '+923001234567'],
+    ['+923001234567', '+923001234567'],
+    ['923001234567', '+923001234567'],
+    ['3001234567', '+923001234567'],
+  ])('%s → %s', (input, out) => expect(normalizePkPhone(input)).toBe(out));
+  it.each(['0421234567', '+9230012345', '+4479460000000', 'abc'])('rejects %s', (input) =>
+    expect(normalizePkPhone(input)).toBeNull(),
+  );
+  it('formats for display', () => expect(formatPkPhone('+923001234567')).toBe('0300 1234567'));
+});

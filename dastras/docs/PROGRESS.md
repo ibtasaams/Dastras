@@ -8,7 +8,7 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 |---|---|---|
 | 0 | Monorepo, infra, scaffolding, audit | **Done**, except live DB/Redis health (waiting on Neon + Upstash URLs) |
 | 1 | Schema, state machines, ledger, fees | **Code + pure tests done (41 green)**; 107 DB tests written, waiting for `DATABASE_URL_TEST` |
-| 2 | Auth (OTP), onboarding, profiles, shell | Not started |
+| 2 | Auth (OTP), onboarding, profiles, shell | **Code done**; 68 tests green without a DB; DB-backed HTTP tests + Playwright sign-up waiting for Neon/Upstash |
 | 3 | Post, browse, task page, Q&A, masking | Not started |
 | 4 | Offers, ranking, Top Offer | Not started |
 | 5 | Accept & pay, release, reviews | Not started |
@@ -54,12 +54,19 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 18. **MockWallet** runs inside the caller's DB transaction, so a failed accept rolls the charge back. Its balance is `SUM(mock_wallet_txns)`; no balance column. Seed users get Rs 100,000.
 19. Price-increase service fee is taken at release (release charges the locked rate on the whole held amount), which equals "fee on the increase at the locked rate".
 20. Ledger sum-to-zero is enforced twice: in `ledger.post()` and by a deferred DB constraint trigger at COMMIT. UPDATE/DELETE on ledger tables are blocked by triggers.
+22. **OTP state** goes through a small `KV` interface (`RedisKV` in prod, `MemoryKV` in tests), so the rate-limit/lockout/test-mode rules are unit-tested without Redis.
+23. `/auth/otp/send` returns `isNewUser` so S07 shows the terms box only on first sign-up; `/auth/otp/verify` refuses a new number without `acceptTerms`.
+24. Refresh cookie `dastras_rt`: httpOnly, SameSite=Lax, path `/api/v1/auth`, 30 days, rotated on every refresh; reuse of a rotated token revokes the whole family.
+25. `requireAuth` re-reads status and roles from the DB on every request, so limit/suspend takes effect at once. SUSPENDED = read-only; LIMITED/SUSPENDED blocked from posting/offering via `requireCanTransact`.
+26. Public display name is "First L."; completion rate is null until 5 finished assignments; reviews list only published reviews with text.
+27. Settings tabs not built yet (payments, payouts, alerts, verification, close account) are shown disabled with "Coming soon".
 21. Tasks store masked public text in `title/details` and originals in `*_original` (same for offers, questions, messages).
 
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.
-- Header links (Post a task, Browse, My tasks, Messages, Notifications, Log in) point to routes built in Phases 2–6.
+- Header links to /post, /browse, /my-tasks, /messages, /notifications point to routes built in Phases 3–6.
+- The Playwright sign-up test (`e2e/auth.spec.ts`) skips itself until the API runs with a database.
 
 ## How to run
 

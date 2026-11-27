@@ -1,9 +1,13 @@
 import { createServer } from 'node:http';
+import path from 'node:path';
 import { env } from './config/env';
 import { createDb, createPool } from './db/client';
 import { createApp } from './http/app';
 import { logger } from './lib/logger';
 import { createRedis } from './lib/redis';
+import { RedisKV } from './lib/kv';
+import { LocalDiskStorage } from './adapters/storage';
+import { ConsoleSms } from './adapters/sms';
 
 async function main(): Promise<void> {
   const cfg = env();
@@ -15,9 +19,31 @@ async function main(): Promise<void> {
     .connect()
     .catch((err: Error) => logger.warn({ err: err.message }, 'redis connect failed'));
 
-  const app = createApp({ db, redis, webOrigin: cfg.WEB_ORIGIN });
+  const uploadDir = path.resolve(cfg.UPLOAD_DIR);
+  const app = createApp({
+    db,
+    kv: new RedisKV(redis),
+    storage: new LocalDiskStorage(
+      uploadDir,
+      path.resolve(cfg.PRIVATE_UPLOAD_DIR),
+      cfg.PUBLIC_API_URL,
+    ),
+    sms: new ConsoleSms(),
+    config: {
+      nodeEnv: cfg.NODE_ENV,
+      webOrigin: cfg.WEB_ORIGIN,
+      jwtAccessSecret: cfg.JWT_ACCESS_SECRET,
+      jwtRefreshSecret: cfg.JWT_REFRESH_SECRET,
+      otpTestMode: cfg.OTP_TEST_MODE,
+      cookieSecure: cfg.NODE_ENV === 'production',
+      uploadDir,
+    },
+  });
   const server = createServer(app);
-  server.listen(cfg.PORT, () => logger.info(`api listening on http://localhost:${cfg.PORT}`));
+  server.listen(cfg.PORT, () => {
+    logger.info(`api listening on http://localhost:${cfg.PORT}`);
+    if (cfg.OTP_TEST_MODE) logger.warn('OTP_TEST_MODE is on: code 123456 works for every number');
+  });
 
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down`);

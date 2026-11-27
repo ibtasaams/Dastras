@@ -1,5 +1,5 @@
 import type { Router } from 'express';
-import type { AppDeps } from '../http/app';
+import type { Ctx } from '../http/context';
 import { authRouter } from './auth';
 import { usersRouter } from './users';
 import { categoriesRouter } from './categories';
@@ -19,7 +19,7 @@ import { adminRouter } from './admin';
  * Mount points under /api/v1. Most modules own several top-level paths (§22: /tasks, /me/tasks,
  * /offers …), so they mount at "/" and declare full paths inside. Admin is isolated under /admin.
  */
-export function moduleRouters(deps: AppDeps): [string, Router][] {
+export function moduleRouters(deps: Ctx): [string, Router][] {
   return [
     ['/auth', authRouter(deps)],
     ['/admin', adminRouter(deps)],
