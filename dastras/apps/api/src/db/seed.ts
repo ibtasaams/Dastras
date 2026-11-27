@@ -7,7 +7,8 @@ import { sql, type Kysely } from 'kysely';
 import { findArea, rupees } from '@dastras/shared';
 import type { Database } from './types';
 import { PK_FEE_RULES_V1 } from '../modules/payments/fee-defaults';
-import { MOCK_WALLET_START_BALANCE, MockWallet } from '../modules/payments/mock-wallet';
+import { seedDemoTasks } from './seed-tasks';
+import { MOCK_WALLET_START_BALANCE } from '../modules/payments/mock-wallet';
 
 type Executor = Kysely<Database>;
 
@@ -422,6 +423,9 @@ export const DEMO_USERS: DemoUser[] = [
     roles: ['super', 'admin'],
   },
   { key: 'ayesha', phone: '+923001110001', first: 'Ayesha', last: 'Khan', area: 'G-11' },
+  { key: 'hamza', phone: '+923001110005', first: 'Hamza', last: 'Ali', area: 'F-10' },
+  { key: 'sana', phone: '+923001110006', first: 'Sana', last: 'Malik', area: 'E-11' },
+  { key: 'fatima', phone: '+923001110007', first: 'Fatima', last: 'Noor', area: 'Satellite Town' },
   {
     key: 'bilal',
     phone: '+923001110002',
@@ -486,13 +490,13 @@ export async function seedFeeRules(db: Executor): Promise<void> {
     .execute();
 }
 
+/** Batched upserts: a handful of round-trips, because the hosted DB is ~280 ms away. */
 export async function seedCategories(db: Executor): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
-  let sort = 0;
-  for (const cat of CATEGORY_SEED) {
-    const parent = await db
-      .insertInto('categories')
-      .values({
+  const parents = await db
+    .insertInto('categories')
+    .values(
+      CATEGORY_SEED.map((cat, i) => ({
         slug: cat.slug,
         name_en: cat.en,
         name_ur: cat.ur,
@@ -500,139 +504,168 @@ export async function seedCategories(db: Executor): Promise<Map<string, string>>
         keywords: cat.keywords,
         budget_min: rupees(cat.min),
         budget_max: rupees(cat.max),
-        sort: sort++,
-      })
-      .onConflict((oc) =>
-        oc.column('slug').doUpdateSet((eb) => ({
-          name_en: eb.ref('excluded.name_en'),
-          name_ur: eb.ref('excluded.name_ur'),
-          icon: eb.ref('excluded.icon'),
-          keywords: eb.ref('excluded.keywords'),
-          budget_min: eb.ref('excluded.budget_min'),
-          budget_max: eb.ref('excluded.budget_max'),
-          sort: eb.ref('excluded.sort'),
-        })),
-      )
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    ids.set(cat.slug, parent.id);
-    let subSort = 0;
-    for (const sub of cat.subs) {
-      const child = await db
-        .insertInto('categories')
-        .values({
-          parent_id: parent.id,
+        sort: i,
+      })),
+    )
+    .onConflict((oc) =>
+      oc.column('slug').doUpdateSet((eb) => ({
+        name_en: eb.ref('excluded.name_en'),
+        name_ur: eb.ref('excluded.name_ur'),
+        icon: eb.ref('excluded.icon'),
+        keywords: eb.ref('excluded.keywords'),
+        budget_min: eb.ref('excluded.budget_min'),
+        budget_max: eb.ref('excluded.budget_max'),
+        sort: eb.ref('excluded.sort'),
+      })),
+    )
+    .returning(['id', 'slug'])
+    .execute();
+  for (const p of parents) ids.set(p.slug, p.id);
+
+  const children = await db
+    .insertInto('categories')
+    .values(
+      CATEGORY_SEED.flatMap((cat) =>
+        cat.subs.map((sub, i) => ({
+          parent_id: ids.get(cat.slug)!,
           slug: sub.slug,
           name_en: sub.en,
           name_ur: sub.ur,
           budget_min: rupees(sub.min),
           budget_max: rupees(sub.max),
-          sort: subSort++,
-        })
-        .onConflict((oc) =>
-          oc.column('slug').doUpdateSet((eb) => ({
-            parent_id: eb.ref('excluded.parent_id'),
-            name_en: eb.ref('excluded.name_en'),
-            name_ur: eb.ref('excluded.name_ur'),
-            budget_min: eb.ref('excluded.budget_min'),
-            budget_max: eb.ref('excluded.budget_max'),
-            sort: eb.ref('excluded.sort'),
-          })),
-        )
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      ids.set(sub.slug, child.id);
-    }
-  }
+          sort: i,
+        })),
+      ),
+    )
+    .onConflict((oc) =>
+      oc.column('slug').doUpdateSet((eb) => ({
+        parent_id: eb.ref('excluded.parent_id'),
+        name_en: eb.ref('excluded.name_en'),
+        name_ur: eb.ref('excluded.name_ur'),
+        budget_min: eb.ref('excluded.budget_min'),
+        budget_max: eb.ref('excluded.budget_max'),
+        sort: eb.ref('excluded.sort'),
+      })),
+    )
+    .returning(['id', 'slug'])
+    .execute();
+  for (const c of children) ids.set(c.slug, c.id);
   return ids;
 }
 
 export async function seedDemoUsers(db: Executor): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
-  const wallet = new MockWallet(db);
-  for (const u of DEMO_USERS) {
-    const area = findArea(u.area);
-    if (!area) throw new Error(`Unknown seed area ${u.area}`);
-    const row = await db
-      .insertInto('users')
-      .values({
-        phone: u.phone,
-        first_name: u.first,
-        last_name: u.last,
-        area_text: `${area.name}, ${area.city}`,
-        city: area.city,
-        home_geo: point(area.lat, area.lng),
-        roles: u.roles ?? [],
-        intent: u.tasker ? 'both' : 'customer',
-        terms_accepted_at: new Date(),
-        onboarded_at: new Date(),
-      })
-      .onConflict((oc) =>
-        oc.column('phone').doUpdateSet((eb) => ({
-          first_name: eb.ref('excluded.first_name'),
-          last_name: eb.ref('excluded.last_name'),
-          area_text: eb.ref('excluded.area_text'),
-          city: eb.ref('excluded.city'),
-          home_geo: eb.ref('excluded.home_geo'),
-          roles: eb.ref('excluded.roles'),
+  const rows = await db
+    .insertInto('users')
+    .values(
+      DEMO_USERS.map((u) => {
+        const area = findArea(u.area);
+        if (!area) throw new Error(`Unknown seed area ${u.area}`);
+        return {
+          phone: u.phone,
+          first_name: u.first,
+          last_name: u.last,
+          area_text: `${area.name}, ${area.city}`,
+          city: area.city,
+          home_geo: point(area.lat, area.lng),
+          roles: u.roles ?? [],
+          intent: u.tasker ? ('both' as const) : ('customer' as const),
+          terms_accepted_at: new Date(),
+          onboarded_at: new Date(),
+        };
+      }),
+    )
+    .onConflict((oc) =>
+      oc.column('phone').doUpdateSet((eb) => ({
+        first_name: eb.ref('excluded.first_name'),
+        last_name: eb.ref('excluded.last_name'),
+        area_text: eb.ref('excluded.area_text'),
+        city: eb.ref('excluded.city'),
+        home_geo: eb.ref('excluded.home_geo'),
+        roles: eb.ref('excluded.roles'),
+      })),
+    )
+    .returning(['id', 'phone'])
+    .execute();
+  const byPhone = new Map(rows.map((r) => [r.phone, r.id]));
+  for (const u of DEMO_USERS) ids.set(u.key, byPhone.get(u.phone)!);
+  const idOf = (u: DemoUser) => byPhone.get(u.phone)!;
+
+  await db
+    .insertInto('user_stats')
+    .values(
+      DEMO_USERS.flatMap((u) =>
+        (['customer', 'tasker'] as const).map((role) => ({
+          user_id: idOf(u),
+          role,
+          last20: '[]',
+          category_counts: '{}',
+          ...(role === 'tasker' && u.tasker
+            ? {
+                rating_sum: u.tasker.ratingSum,
+                rating_count: u.tasker.ratingCount,
+                tasks_completed: u.tasker.tasksCompleted,
+              }
+            : {}),
         })),
-      )
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    ids.set(u.key, row.id);
+      ),
+    )
+    .onConflict((oc) =>
+      oc.columns(['user_id', 'role']).doUpdateSet((eb) => ({
+        rating_sum: eb.ref('excluded.rating_sum'),
+        rating_count: eb.ref('excluded.rating_count'),
+        tasks_completed: eb.ref('excluded.tasks_completed'),
+      })),
+    )
+    .execute();
 
-    for (const role of ['customer', 'tasker'] as const) {
-      await db
-        .insertInto('user_stats')
-        .values({ user_id: row.id, role, last20: '[]', category_counts: '{}' })
-        .onConflict((oc) => oc.columns(['user_id', 'role']).doNothing())
-        .execute();
-    }
+  const taskers = DEMO_USERS.filter((u) => u.tasker);
+  await db
+    .insertInto('tasker_profiles')
+    .values(
+      taskers.map((u) => ({
+        user_id: idOf(u),
+        bio: u.tasker!.bio,
+        skills: u.tasker!.skills,
+        languages: ['Urdu', 'English'],
+        id_verified: u.tasker!.idVerified,
+        setup_completed_at: new Date(),
+      })),
+    )
+    .onConflict((oc) =>
+      oc.column('user_id').doUpdateSet((eb) => ({
+        bio: eb.ref('excluded.bio'),
+        skills: eb.ref('excluded.skills'),
+        id_verified: eb.ref('excluded.id_verified'),
+      })),
+    )
+    .execute();
 
-    if (u.tasker) {
-      const t = u.tasker;
-      await db
-        .insertInto('tasker_profiles')
-        .values({
-          user_id: row.id,
-          bio: t.bio,
-          skills: t.skills,
-          languages: ['Urdu', 'English'],
-          id_verified: t.idVerified,
-          setup_completed_at: new Date(),
-        })
-        .onConflict((oc) =>
-          oc.column('user_id').doUpdateSet((eb) => ({
-            bio: eb.ref('excluded.bio'),
-            skills: eb.ref('excluded.skills'),
-            id_verified: eb.ref('excluded.id_verified'),
-          })),
-        )
-        .execute();
-      await db
-        .updateTable('user_stats')
-        .set({
-          rating_sum: t.ratingSum,
-          rating_count: t.ratingCount,
-          tasks_completed: t.tasksCompleted,
-        })
-        .where('user_id', '=', row.id)
-        .where('role', '=', 'tasker')
-        .execute();
-    }
-
-    await wallet.fund(row.id, MOCK_WALLET_START_BALANCE, `seed-fund:${u.phone}`);
-  }
+  // Same rows MockWallet.fund() would write, in one statement.
+  await db
+    .insertInto('mock_wallet_txns')
+    .values(
+      DEMO_USERS.map((u) => ({
+        user_id: idOf(u),
+        kind: 'fund' as const,
+        amount: MOCK_WALLET_START_BALANCE,
+        idempotency_key: `seed-fund:${u.phone}`,
+      })),
+    )
+    .onConflict((oc) => oc.column('idempotency_key').doNothing())
+    .execute();
   return ids;
 }
 
 export async function seedAll(
   db: Executor,
-): Promise<{ categories: Map<string, string>; users: Map<string, string> }> {
+  opts: { demoTasks?: boolean } = {},
+): Promise<{ categories: Map<string, string>; users: Map<string, string>; tasks: number }> {
   return db.transaction().execute(async (trx) => {
     await seedFeeRules(trx);
     const categories = await seedCategories(trx);
     const users = await seedDemoUsers(trx);
-    return { categories, users };
+    const tasks = opts.demoTasks ? await seedDemoTasks(trx, users, categories) : 0;
+    return { categories, users, tasks };
   });
 }

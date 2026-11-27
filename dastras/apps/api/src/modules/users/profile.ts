@@ -8,7 +8,11 @@ import { displayName } from './serialize';
 
 const MIN_TASKS_FOR_COMPLETION = 5;
 
-async function roleStats(db: DB, userId: string, role: 'tasker' | 'customer'): Promise<RoleStats> {
+export async function roleStats(
+  db: DB,
+  userId: string,
+  role: 'tasker' | 'customer',
+): Promise<RoleStats> {
   const s = await db
     .selectFrom('user_stats')
     .select(['rating_sum', 'rating_count', 'tasks_completed'])

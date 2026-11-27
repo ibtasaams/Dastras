@@ -12,8 +12,9 @@ import {
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { RecentTasks } from '@/components/tasks/recent-tasks';
 
-/** S01 · Home. Recent tasks strip arrives with real tasks in Phase 3. */
+/** S01 · Home. */
 const CATEGORIES = [
   { slug: 'electrician', en: 'Electrician', ur: 'الیکٹریشن', icon: Zap },
   { slug: 'plumbing', en: 'Plumber', ur: 'پلمبر', icon: Droplet },
@@ -139,6 +140,8 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <RecentTasks />
 
       <section className="bg-navy-700 text-white">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">

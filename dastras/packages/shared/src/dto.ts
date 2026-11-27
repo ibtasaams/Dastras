@@ -88,7 +88,9 @@ export interface CategoryNode {
   icon: string | null;
   budgetMin: number;
   budgetMax: number;
-  children: Omit<CategoryNode, 'children' | 'icon'>[];
+  /** Words used to suggest this category from a task title (S10 step 1). */
+  keywords: string[];
+  children: Omit<CategoryNode, 'children' | 'icon' | 'keywords'>[];
 }
 
 export interface NotificationPref {

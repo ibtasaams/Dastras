@@ -43,3 +43,32 @@ describe('Pakistani phone numbers', () => {
   );
   it('formats for display', () => expect(formatPkPhone('+923001234567')).toBe('0300 1234567'));
 });
+
+import { suggestCategory } from './suggest';
+import type { CategoryNode } from './dto';
+
+describe('S10 category suggestion', () => {
+  const cat = (slug: string, keywords: string[]): CategoryNode => ({
+    id: slug,
+    slug,
+    nameEn: slug,
+    nameUr: slug,
+    icon: null,
+    budgetMin: 0,
+    budgetMax: 0,
+    keywords,
+    children: [],
+  });
+  const cats = [
+    cat('plumbing', ['tap', 'leak', 'leaking', 'nalka', 'pipe']),
+    cat('electrician', ['fan', 'wiring', 'bijli']),
+  ];
+  it('matches English and Roman Urdu words', () => {
+    expect(suggestCategory('Fix leaking kitchen tap', cats)?.slug).toBe('plumbing');
+    expect(suggestCategory('nalka theek karna hai', cats)?.slug).toBe('plumbing');
+    expect(suggestCategory('Ceiling fan installation', cats)?.slug).toBe('electrician');
+  });
+  it('returns null when nothing matches', () => {
+    expect(suggestCategory('Help with my garden', cats)).toBeNull();
+  });
+});

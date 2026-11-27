@@ -10,6 +10,8 @@ pg.types.setTypeParser(20, (value: string) => {
   return n;
 });
 // NUMERIC stays a string on purpose: we never use it for money.
+// DATE (1082) stays "YYYY-MM-DD": parsing it into a JS Date at local midnight shifts the day in PKT.
+pg.types.setTypeParser(1082, (value: string) => value);
 
 export type DB = Kysely<Database>;
 

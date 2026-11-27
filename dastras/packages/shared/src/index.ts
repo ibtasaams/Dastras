@@ -5,3 +5,6 @@ export * from './areas';
 export * from './phone';
 export * from './dto';
 export * from './schemas/auth';
+export * from './schemas/tasks';
+export * from './dto-tasks';
+export * from './suggest';

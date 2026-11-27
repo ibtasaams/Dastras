@@ -12,8 +12,8 @@ async function main(): Promise<void> {
   }
   const db = createDb(createPool(url, 2));
   try {
-    const { categories, users } = await seedAll(db);
-    console.log(`seed: fee_rules v1, ${categories.size} categories, ${users.size} demo users (wallets funded)`);
+    const { categories, users, tasks } = await seedAll(db, { demoTasks: true });
+    console.log(`seed: fee_rules v1, ${categories.size} categories, ${users.size} demo users (wallets funded), ${tasks} new demo tasks`);
   } finally {
     await db.destroy();
   }

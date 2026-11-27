@@ -9,7 +9,7 @@ Read this at the start of every session. Plan: `docs/IMPLEMENTATION_PLAN.md`. Ru
 | 0 | Monorepo, infra, scaffolding, audit | **Done**: live `/health` → db ok, redis ok (in-memory KV) |
 | 1 | Schema, state machines, ledger, fees | **Done**: verified against Neon (migrate, seed ×2, every §16 transition, ledger property test, canonical Rs 2,500 → 2,649 → 2,250 → 399) |
 | 2 | Auth (OTP), onboarding, profiles, shell | **Done**: HTTP tests + Playwright sign-up (mobile + desktop) green against Neon |
-| 3 | Post, browse, task page, Q&A, masking | Not started |
+| 3 | Post, browse, task page, Q&A, masking | **Done**: 40 masking tests, 16 HTTP tests (feed sorts/keyset over 60 tasks, radius, filters, redaction, lowball, questions) and Playwright post flow with login in the middle, all green against Neon |
 | 4 | Offers, ranking, Top Offer | Not started |
 | 5 | Accept & pay, release, reviews | Not started |
 | 6 | Realtime messages + notifications | Not started |
@@ -66,11 +66,20 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 30. Neon is ~280 ms per round-trip from Pakistan, so the seed uses batched upserts (~7 s instead of ~90 sequential queries).
 31. **Refresh race vs theft**: a token rotated < 10 s ago returns 409 `REFRESH_RACE` and keeps the cookie (two tabs / React dev double effects). Older reuse still revokes the whole family. The web client shares one in-flight `/auth/refresh`.
 32. Bugs found by running against the real DB, now fixed with regression tests: (a) refresh-token family revocation was rolled back with the transaction that detected the reuse; (b) `owed()` returned `-0` for empty accounts; (c) header account button had no accessible name on mobile.
+33. **Masking (§19.8)** works on spans of the original text (only hits are replaced). Number words (English + Roman Urdu) only count inside a run of number tokens with ≥ 7 digits, so “do kamre”, “no problem”, prices and dates are never masked. Urdu/Eastern-Arabic digits are mapped 1:1 so positions stay aligned.
+34. Feed text search = `search_tsv @@ websearch_to_tsquery('simple')` OR `word_similarity(q, title) > 0.45` (typo / Roman Urdu tolerant). Keyset cursors are base64 JSON {sort value, id} for each of the 4 sorts.
+35. Cards and non-participant task views get coordinates rounded to 2 decimals (≈1 km); the exact pin and address only go to the owner and the assigned Tasker.
+36. S10 address entry = city + sector picker (centres the map) + free-text address + tap/drag pin on OpenStreetMap. No geocoding service, so no address text leaves our servers. Logged-out drafts (incl. compressed photos as data URLs) live in sessionStorage until login; the wizard is client-only to avoid a hydration mismatch.
+37. DRAFT tasks can be edited freely without a transition; edits while OPEN go through transitionTask(edit) and write `task.edited` to the outbox. Drafts and private tasks 404 for everyone except the owner (and the assigned Tasker for private ones).
+38. Categories carry `keywords`; the S10 category suggestion runs in the browser (`suggestCategory` in shared).
+39. pg DATE columns are returned as `YYYY-MM-DD` strings (parsing to JS Date shifted the day in PKT).
+40. Demo seed adds 3 customers (Hamza, Sana, Fatima) and 42 OPEN tasks with fixed ids (idempotent). The bulk insert lives in `core/state/seed-tasks.ts` because it writes status. Tests seed without demo tasks.
 
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.
-- Header links to /post, /browse, /my-tasks, /messages, /notifications point to routes built in Phases 3–6.
+- /messages and /notifications pages arrive in Phase 6; “Make an offer” is hidden until Phase 4.
+- e2e runs post real tasks into the app DB (`neondb`); Phase 10 demo reset will clean them.
 - The Playwright sign-up test (`e2e/auth.spec.ts`) skips itself until the API runs with a database.
 
 ## How to run
