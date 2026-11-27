@@ -393,7 +393,58 @@ export const PayoutMachine: Machine = {
   ],
 };
 
+// ───────────── Moderation flags + user reports (A04) ─────────────
+const moderationRules = [
+  { from: ['OPEN', 'ESCALATED'], event: 'approve', to: 'APPROVED', roles: ['admin'] },
+  { from: ['OPEN', 'ESCALATED'], event: 'remove', to: 'REMOVED', roles: ['admin'] },
+  { from: ['OPEN'], event: 'escalate', to: 'ESCALATED', roles: ['admin'] },
+] as const;
+export const ModerationFlagMachine: Machine = {
+  name: 'moderation_flag',
+  table: 'moderation_flags',
+  key: 'id',
+  log: 'entity',
+  rules: moderationRules,
+};
+export const ReportMachine: Machine = {
+  name: 'report',
+  table: 'reports',
+  key: 'id',
+  log: 'entity',
+  rules: moderationRules,
+};
+
+// ───────────── Refunds / goodwill credits (A08, two-person rule) ─────────────
+export const RefundMachine: Machine = {
+  name: 'refund',
+  table: 'refunds',
+  key: 'id',
+  log: 'entity',
+  rules: [
+    { from: null, event: 'request', to: 'PENDING', roles: ['admin'] },
+    { from: ['PENDING'], event: 'process', to: 'PROCESSED', roles: ['admin'] },
+    { from: ['PENDING'], event: 'reject', to: 'REJECTED', roles: ['admin'] },
+  ],
+};
+
+// ───────────── Support tickets (A10) ─────────────
+export const SupportTicketMachine: Machine = {
+  name: 'support_ticket',
+  table: 'support_tickets',
+  key: 'id',
+  log: 'entity',
+  taskIdOf: (row) => row.task_id,
+  rules: [
+    { from: ['OPEN'], event: 'assign', to: 'ASSIGNED', roles: ['admin'] },
+    { from: ['OPEN', 'ASSIGNED'], event: 'close', to: 'CLOSED', roles: ['admin'] },
+  ],
+};
+
 export const ALL_MACHINES: readonly Machine[] = [
+  ModerationFlagMachine,
+  ReportMachine,
+  RefundMachine,
+  SupportTicketMachine,
   TaskMachine,
   OfferMachine,
   HoldMachine,

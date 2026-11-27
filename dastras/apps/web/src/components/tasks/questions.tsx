@@ -48,7 +48,8 @@ export function QuestionsSection({ task }: { task: TaskDetail }) {
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => api(`/questions/${id}`, { method: 'DELETE' }),
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      api(`/questions/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -106,7 +107,12 @@ export function QuestionsSection({ task }: { task: TaskDetail }) {
             task={task}
             canReply={open && !!user && (user.id === task.owner.id || user.id === q.author.id)}
             onPosted={onPosted}
-            onDelete={(id) => remove.mutate(id)}
+            onDelete={(id) => {
+              if (user?.id === q.author.id) return remove.mutate({ id });
+              // Staff removing someone else's question: the reason goes to the audit log.
+              const reason = window.prompt('Reason for removing this question (audit log):');
+              if (reason && reason.trim().length >= 3) remove.mutate({ id, reason: reason.trim() });
+            }}
           />
         ))}
       </div>

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Repeat, Send } from 'lucide-react';
-import { formatRs } from '@dastras/shared';
+import { formatBps, formatRs, percentOf } from '@dastras/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Avatar } from '@/components/ui/avatar';
@@ -23,6 +23,8 @@ interface Contact {
   pendingRebookId: string | null;
 }
 interface Contacts {
+  repeatRateBps: number;
+  rebookConnectionFee: number;
   pastCustomers: Contact[];
   pastTaskers: Contact[];
 }
@@ -46,6 +48,8 @@ export function PrivateOfferDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const fees = useContacts().data;
+  const rate = fees?.repeatRateBps ?? null;
   const [title, setTitle] = useState(customer.lastTaskTitle ?? '');
   const [details, setDetails] = useState('');
   const [price, setPrice] = useState('');
@@ -83,7 +87,8 @@ export function PrivateOfferDialog({
       >
         <p className="text-sm text-muted">
           Only {customer.displayName} sees this. Repeat bookings pay a lower connection fee and you
-          keep more: a 3% service fee instead of your tier rate.
+          keep more: {rate !== null ? formatBps(rate) : 'a lower'} service fee instead of your tier
+          rate.
         </p>
         <Field label="Title" htmlFor="po-title">
           <Input
@@ -128,9 +133,10 @@ export function PrivateOfferDialog({
             />
           </Field>
         </div>
-        {rs > 0 && (
+        {rs > 0 && rate !== null && (
           <p className="rounded-xl bg-success-50 p-3 text-sm text-success-700">
-            You’ll receive {formatRs(rs * 100 - Math.round(rs * 3))} after the 3% repeat fee.
+            You’ll receive {formatRs(rs * 100 - percentOf(rs * 100, rate))} after the{' '}
+            {formatBps(rate)} repeat fee.
           </p>
         )}
         <Button

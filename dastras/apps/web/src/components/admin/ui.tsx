@@ -61,7 +61,12 @@ export function useAdminAction<T = unknown>(invalidate: string[][]) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) =>
-      api<T>(path, { method: 'POST', body: body ?? {} }),
+      // Every staff mutation carries an Idempotency-Key (money endpoints require one).
+      api<T>(path, {
+        method: 'POST',
+        body: body ?? {},
+        idempotencyKey: `admin-${crypto.randomUUID()}`,
+      }),
     onSuccess: async () => {
       toast.success('Done');
       for (const key of invalidate) await qc.invalidateQueries({ queryKey: key });

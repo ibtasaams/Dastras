@@ -14,7 +14,9 @@
     "e2e": "playwright test",
     "db:migrate": "pnpm --filter @dastras/api db:migrate",
     "db:seed": "pnpm --filter @dastras/api db:seed",
-    "db:demo-clean": "pnpm --filter @dastras/api db:demo-clean"
+    "db:demo-clean": "pnpm --filter @dastras/api db:demo-clean",
+    "db:demo-history": "pnpm --filter @dastras/api db:demo-history",
+    "demo:reset": "pnpm db:seed && pnpm db:demo-clean && pnpm db:demo-history"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -25,6 +25,7 @@ import {
   type Trx,
 } from '../../core/state';
 import { displayName } from '../users/serialize';
+import { currentFeeRules } from '../payments/fees';
 
 const uuid = z.string().uuid();
 export const REBOOK_AUTO_DECLINE_HOURS = 24;
@@ -104,7 +105,11 @@ export async function myContacts(db: DB, userId: string) {
     lastTaskTitle: r.last_title,
     pendingRebookId: r.pending_rebook,
   });
+  const rules = await currentFeeRules(db);
   return {
+    // From fee_rules (editable in A09), never hard-coded in the UI.
+    repeatRateBps: rules.repeat.rateBps,
+    rebookConnectionFee: rules.repeat.rebookConnectionFee,
     pastCustomers: rows.rows.filter((r) => r.role === 'customer').map(map),
     pastTaskers: rows.rows.filter((r) => r.role === 'tasker').map(map),
   };
@@ -196,6 +201,19 @@ export async function sendPrivateOffer(
 ): Promise<{ taskId: string; offerId: string }> {
   return db.transaction().execute(async (trx) => {
     const contact = await requireContact(trx, input.customerId, taskerId);
+    if (input.rebookingId) {
+      const rb = await trx
+        .selectFrom('rebooking_requests')
+        .select(['customer_id', 'tasker_id'])
+        .where('id', '=', input.rebookingId)
+        .executeTakeFirst();
+      if (!rb || rb.customer_id !== input.customerId || rb.tasker_id !== taskerId)
+        throw new DomainError(
+          'BAD_REBOOKING',
+          'That rebooking request isn’t for this customer.',
+          422,
+        );
+    }
     const last = contact.last_task_id
       ? await trx
           .selectFrom('tasks')

@@ -18,14 +18,17 @@ pnpm install
 cp apps/api/.env.example apps/api/.env      # set DATABASE_URL, DATABASE_URL_TEST (REDIS_URL optional in dev)
 pnpm db:migrate                             # and: pnpm --filter @dastras/api db:migrate -- --test
 pnpm db:seed                                # fee rules, categories, demo users, ~40 open tasks
-pnpm db:demo-clean                          # before a demo: cancel leftover e2e test tasks
+pnpm demo:reset                             # seed + cancel e2e leftovers + real finished-job history
 pnpm dev                                    # web http://localhost:3000 · api http://localhost:4000
 ```
 
 Checks: `pnpm typecheck && pnpm lint && pnpm test` (API tests run against `DATABASE_URL_TEST`),
-`pnpm e2e` (Playwright, needs the API running).
+`pnpm e2e` (Playwright, needs the API running). `npx playwright test e2e/demo.spec.ts --project=desktop`
+plays the whole §25 script with four browsers and asserts every number.
 
 ## Demo logins (OTP test mode: the code is always `123456`)
+
+Fastest: open **http://localhost:3000/demo** and click a person (one browser or private window each).
 
 | Who                    | Phone        | Notes                                                     |
 | ---------------------- | ------------ | --------------------------------------------------------- |

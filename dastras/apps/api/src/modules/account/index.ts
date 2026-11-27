@@ -19,6 +19,8 @@ import { ah } from '../../core/auth';
 import { DomainError } from '../../core/errors';
 import { transitionAccount } from '../../core/state';
 import { OtpService } from '../auth/otp';
+import { cancelOpenTask } from '../tasks/service';
+import { withdrawOffer } from '../offers/service';
 import { Accounts, owed } from '../payments/ledger';
 import { MockWallet } from '../payments/mock-wallet';
 
@@ -179,6 +181,21 @@ export function accountRouter(ctx: Ctx): Router {
         .where('id', '=', uid)
         .executeTakeFirstOrThrow();
       await otp.verify(u.phone, code);
+      // Nothing live may outlive the account: cancel open tasks, withdraw pending offers.
+      const open = await db
+        .selectFrom('tasks')
+        .select('id')
+        .where('owner_id', '=', uid)
+        .where('status', '=', 'OPEN')
+        .execute();
+      for (const t of open) await cancelOpenTask(db, t.id, uid);
+      const offers = await db
+        .selectFrom('offers')
+        .select('id')
+        .where('tasker_id', '=', uid)
+        .where('status', '=', 'PENDING')
+        .execute();
+      for (const o of offers) await withdrawOffer(db, o.id, uid);
       await db.transaction().execute(async (trx) => {
         // Anonymise: reviews and history stay, personal details go. The phone stays (unique,
         // checked format) so the number can't silently re-open the closed account.

@@ -6,7 +6,15 @@ import { sql } from 'kysely';
 import type { DB } from '../../db/client';
 import { DomainError } from '../../core/errors';
 import { audit } from '../../core/audit';
-import { SYSTEM, transitionAccount, transitionPayout } from '../../core/state';
+import {
+  SYSTEM,
+  createRefund,
+  transitionAccount,
+  transitionModeration,
+  transitionPayout,
+  transitionRefund,
+  type Trx,
+} from '../../core/state';
 import {
   Accounts,
   balanceLike,
@@ -206,19 +214,21 @@ export async function moderate(
           .execute();
       }
     }
-    if (p.kind === 'flag') {
-      await trx
-        .updateTable('moderation_flags')
-        .set({ status, reviewed_by: p.adminId, reviewed_at: new Date() })
-        .where('id', '=', p.id)
-        .execute();
-    } else {
-      await trx
-        .updateTable('reports')
-        .set({ status, reviewed_by: p.adminId, updated_at: new Date() })
-        .where('id', '=', p.id)
-        .execute();
-    }
+    const event = p.action === 'remove_warn' ? 'remove' : p.action;
+    await transitionModeration(
+      trx,
+      p.kind,
+      p.id,
+      event,
+      { id: p.adminId, role: 'admin' },
+      {
+        set:
+          p.kind === 'flag'
+            ? { reviewed_by: p.adminId, reviewed_at: new Date() }
+            : { reviewed_by: p.adminId, updated_at: new Date() },
+        data: { reason: p.reason },
+      },
+    );
     await audit(trx, {
       adminId: p.adminId,
       action: `moderation.${p.action}`,
@@ -418,16 +428,11 @@ export async function requestCredit(
   p: { userId: string; amount: number; adminId: string; reason: string },
 ) {
   return db.transaction().execute(async (trx) => {
-    const refund = await trx
-      .insertInto('refunds')
-      .values({
-        user_id: p.userId,
-        amount: p.amount,
-        destination: 'credit',
-        requested_by: p.adminId,
-      })
-      .returning(['id', 'status'])
-      .executeTakeFirstOrThrow();
+    const refund = (await createRefund(
+      trx,
+      { user_id: p.userId, amount: p.amount, destination: 'credit', requested_by: p.adminId },
+      { id: p.adminId, role: 'admin' },
+    )) as { id: string };
     await audit(trx, {
       adminId: p.adminId,
       action: 'credit.request',
@@ -476,11 +481,13 @@ async function applyCredit(db: DB, refundId: string, adminId: string, reason: st
     },
     adminId,
   );
-  await db
-    .updateTable('refunds')
-    .set({ status: 'PROCESSED', approved_by: adminId, updated_at: new Date() })
-    .where('id', '=', refundId)
-    .execute();
+  await transitionRefund(
+    db as unknown as Trx,
+    refundId,
+    'process',
+    { id: adminId, role: 'admin' },
+    { set: { approved_by: adminId, updated_at: new Date() }, data: { reason } },
+  );
   await audit(db, {
     adminId,
     action: 'credit.apply',

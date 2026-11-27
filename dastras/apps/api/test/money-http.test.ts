@@ -139,7 +139,7 @@ describeDb('Phase 5: Protected Payment, release, payout, reviews', () => {
 
   it('payout: held until ID is verified, then paid; tasker:payable goes to 0', async () => {
     await request(app).post('/api/v1/admin/payouts/run').set(as('tasker')).send({}).expect(403);
-    const held = await request(app).post('/api/v1/admin/payouts/run').set(as('admin')).send({ reason: 'test run' }).expect(200);
+    const held = await request(app).post('/api/v1/admin/payouts/run').set(as('admin')).set('Idempotency-Key', `run-${Date.now()}`).send({ reason: 'test run' }).expect(200);
     expect(held.body.heldForId).toBeGreaterThanOrEqual(1);
     const payouts = await db.selectFrom('payouts').select(['status', 'amount']).where('tasker_id', '=', uid.tasker!).execute();
     expect(payouts).toEqual([{ status: 'HELD_ID', amount: 225_000 }]);

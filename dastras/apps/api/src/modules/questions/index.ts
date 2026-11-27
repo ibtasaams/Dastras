@@ -11,6 +11,7 @@ import { ah } from '../../core/auth';
 import { DomainError } from '../../core/errors';
 import { enqueue } from '../../core/outbox';
 import { flagHits, maskText } from '../trust/moderation';
+import { audit } from '../../core/audit';
 import { displayName } from '../users/serialize';
 
 const uuid = z.string().uuid();
@@ -225,12 +226,27 @@ export function questionsRouter(ctx: Ctx): Router {
       if (q.author_id !== req.user!.id && !isStaff(req.user!.roles)) {
         throw new DomainError('FORBIDDEN', 'You can only delete your own questions.', 403);
       }
-      // Soft delete: hide the question and its replies.
-      await db
-        .updateTable('task_questions')
-        .set({ is_hidden: true })
-        .where((eb) => eb.or([eb('id', '=', id), eb('parent_id', '=', id)]))
-        .execute();
+      const byStaff = q.author_id !== req.user!.id;
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+      if (byStaff && reason.trim().length < 3)
+        throw new DomainError('REASON_REQUIRED', 'Add a reason for removing this question.', 422);
+      // Soft delete: hide the question and its replies. Staff removals are audited (rule 9).
+      await db.transaction().execute(async (trx) => {
+        await trx
+          .updateTable('task_questions')
+          .set({ is_hidden: true })
+          .where((eb) => eb.or([eb('id', '=', id), eb('parent_id', '=', id)]))
+          .execute();
+        if (byStaff)
+          await audit(trx, {
+            adminId: req.user!.id,
+            action: 'question.remove',
+            target: `task_question:${id}`,
+            before: { is_hidden: false, task_id: q.task_id },
+            after: { is_hidden: true },
+            reason,
+          });
+      });
       res.status(204).end();
     }),
   );

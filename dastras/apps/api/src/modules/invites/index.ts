@@ -40,7 +40,11 @@ async function ownedOpenTask(db: DB, taskId: string, userId: string) {
   if (t.status !== 'OPEN')
     throw new DomainError('NOT_OPEN', 'You can invite Taskers while the task is open.', 409);
   if (t.is_private)
-    throw new DomainError('PRIVATE_TASK', 'This is a private offer; invites are for public tasks.', 409);
+    throw new DomainError(
+      'PRIVATE_TASK',
+      'This is a private offer; invites are for public tasks.',
+      409,
+    );
   return t;
 }
 

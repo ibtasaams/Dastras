@@ -8,6 +8,8 @@ import { z } from 'zod';
 import type { Ctx } from '../../http/context';
 import { ah } from '../../core/auth';
 import { audit } from '../../core/audit';
+import { transitionTicket } from '../../core/state';
+import { idempotent } from '../../core/idempotency';
 import { DomainError } from '../../core/errors';
 import { runPayouts } from '../payments/completion';
 import { decideVerification } from '../trust/verification';
@@ -312,7 +314,7 @@ export function adminRouter(ctx: Ctx): Router {
   router.post(
     '/payouts/run',
     auth.requireRole('finance', 'admin'),
-    ah(async (req, res) => {
+    idempotent(db, 'admin-payouts-run', async (req) => {
       const { reason } = z
         .object({ reason: z.string().trim().min(1).default('Manual payout run') })
         .parse(req.body ?? {});
@@ -324,7 +326,7 @@ export function adminRouter(ctx: Ctx): Router {
         after: result,
         reason,
       });
-      res.json(result);
+      return { status: 200, body: result };
     }),
   );
   router.post(
@@ -345,27 +347,28 @@ export function adminRouter(ctx: Ctx): Router {
   router.post(
     '/credits',
     auth.requireRole('finance', 'admin'),
-    ah(async (req, res) => {
+    idempotent(db, 'admin-credit', async (req) => {
       const body = z
         .object({ userId: uuid, amount: z.number().int().min(1).max(1_000_000), reason: Reason })
         .parse(req.body);
-      res.status(201).json(
-        await requestCredit(db, {
+      return {
+        status: 201,
+        body: await requestCredit(db, {
           userId: body.userId,
           amount: body.amount * 100,
           adminId: me(req),
           reason: body.reason,
         }),
-      );
+      };
     }),
   );
   router.post(
     '/credits/:id/approve',
     auth.requireRole('finance', 'admin'),
-    ah(async (req, res) => {
+    idempotent(db, 'admin-credit-approve', async (req) => {
       const { reason } = z.object({ reason: Reason }).parse(req.body);
       await approveCredit(db, { id: uuid.parse(req.params.id), adminId: me(req), reason });
-      res.status(204).end();
+      return { status: 200, body: { ok: true } };
     }),
   );
 
@@ -497,11 +500,16 @@ export function adminRouter(ctx: Ctx): Router {
           .forUpdate()
           .executeTakeFirst();
         if (!before) throw new DomainError('NOT_FOUND', 'Ticket not found', 404);
-        await trx
-          .updateTable('support_tickets')
-          .set({ status: 'CLOSED', updated_at: new Date() })
-          .where('id', '=', id)
-          .execute();
+        await transitionTicket(
+          trx,
+          id,
+          'close',
+          { id: me(req), role: 'admin' },
+          {
+            set: { updated_at: new Date() },
+            data: { reason },
+          },
+        );
         await audit(trx, {
           adminId: me(req),
           action: 'ticket.close',

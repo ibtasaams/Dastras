@@ -12,17 +12,14 @@ import type {
   Task,
   TaskUpdate,
 } from '../../db/types';
-import {
-  SYSTEM,
-  create,
-  transition,
-  type Actor,
-  type TransitionOptions,
-  type Trx,
-} from './engine';
+import { SYSTEM, create, transition, type Actor, type TransitionOptions, type Trx } from './engine';
 import {
   AccountMachine,
   CancellationMachine,
+  ModerationFlagMachine,
+  RefundMachine,
+  ReportMachine,
+  SupportTicketMachine,
   DisputeMachine,
   HoldMachine,
   OfferMachine,
@@ -184,3 +181,37 @@ export const transitionRebooking = (
   actor: Actor,
   opts?: TransitionOptions,
 ) => transition<Row>(trx, RebookingMachine, id, event, actor, opts);
+
+// Moderation, refunds, support tickets (admin)
+export const transitionModeration = (
+  trx: Trx,
+  kind: 'flag' | 'report',
+  id: string,
+  event: 'approve' | 'remove' | 'escalate',
+  actor: Actor,
+  opts?: TransitionOptions,
+) =>
+  transition<Row>(
+    trx,
+    kind === 'flag' ? ModerationFlagMachine : ReportMachine,
+    id,
+    event,
+    actor,
+    opts,
+  );
+export const createRefund = (trx: Trx, values: Values<'refunds'>, actor: Actor) =>
+  create<Row>(trx, RefundMachine, 'request', values, actor);
+export const transitionRefund = (
+  trx: Trx,
+  id: string,
+  event: 'process' | 'reject',
+  actor: Actor,
+  opts?: TransitionOptions,
+) => transition<Row>(trx, RefundMachine, id, event, actor, opts);
+export const transitionTicket = (
+  trx: Trx,
+  id: string,
+  event: 'assign' | 'close',
+  actor: Actor,
+  opts?: TransitionOptions,
+) => transition<Row>(trx, SupportTicketMachine, id, event, actor, opts);
