@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bell,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
+import { NotificationBell } from './notification-bell';
 import { Avatar } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
@@ -95,13 +95,7 @@ export function SiteHeader() {
               >
                 <MessageCircle className="size-5" />
               </Link>
-              <Link
-                href="/notifications"
-                className="hidden rounded-full p-2 text-navy-700 hover:bg-brand-50 md:inline-flex"
-                aria-label="Notifications"
-              >
-                <Bell className="size-5" />
-              </Link>
+              <NotificationBell />
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"

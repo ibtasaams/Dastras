@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Camera, Check, MapPinned, ShieldCheck, Star, X } from 'lucide-react';
+import { Camera, Check, MapPinned, MessageCircle, ShieldCheck, Star, X } from 'lucide-react';
 import {
   formatBps,
   formatRs,
@@ -17,7 +17,7 @@ import { api, errorMessage, uploadImage } from '@/lib/api';
 import { compressImage } from '@/lib/image';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, Spinner, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { RatingLine } from '@/components/ui/stars';
@@ -83,6 +83,28 @@ export function AssignedPanel({ task }: { task: TaskDetail }) {
                 count={tasker.data.asTasker.ratingCount}
               />
             </div>
+            <Link
+              href={`/messages?with=${tasker.data.id}`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              <MessageCircle className="size-4" aria-hidden /> Message
+            </Link>
+          </div>
+        )}
+
+        {!isOwner && (
+          <div className="flex items-center gap-3">
+            <Avatar src={task.owner.avatarUrl} name={task.owner.displayName} size={44} />
+            <div className="flex-1">
+              <p className="text-sm text-muted">Customer</p>
+              <p className="font-semibold text-navy-700">{task.owner.displayName}</p>
+            </div>
+            <Link
+              href={`/messages?with=${task.owner.id}`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              <MessageCircle className="size-4" aria-hidden /> Message
+            </Link>
           </div>
         )}
 

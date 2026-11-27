@@ -9,6 +9,7 @@ import { Calendar, Check, Laptop, MapPin, MoreHorizontal, ShieldCheck, Tag } fro
 import type { TaskDetail } from '@dastras/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useViewer } from '@/lib/auth';
+import { useRoom } from '@/lib/socket';
 import { formatRs, timeAgo, whenLabel } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
@@ -75,6 +76,7 @@ export default function TaskPage() {
 
 function TaskView({ task }: { task: TaskDetail }) {
   const isOwner = task.viewer.isOwner;
+  useRoom(task.viewer.loggedIn ? `task:${task.id}` : null);
   return (
     <PageShell>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

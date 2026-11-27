@@ -105,3 +105,8 @@ export async function uploadImage(file: Blob, filename = 'photo.jpg'): Promise<s
   const { url } = await api<{ url: string }>('/uploads', { method: 'POST', body: form });
   return url;
 }
+
+/** The current in-memory access token (for the socket handshake). */
+export function currentAccessToken(): string | null {
+  return getAccessToken();
+}

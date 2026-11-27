@@ -4,6 +4,9 @@ import type { StorageAdapter } from '../adapters/storage';
 import type { SmsAdapter } from '../adapters/sms';
 import type { Auth } from '../core/auth';
 
+/** Emit to a Socket.IO room (no-op in tests). */
+export type Emit = (room: string, event: string, data: unknown) => void;
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   webOrigin: string;
@@ -20,6 +23,8 @@ export interface AppDeps {
   storage: StorageAdapter;
   sms: SmsAdapter;
   config: AppConfig;
+  /** Real-time emitter; set once the HTTP server exists. */
+  emit?: Emit;
 }
 
 /** What every module router receives. */

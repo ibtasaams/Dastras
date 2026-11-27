@@ -17,7 +17,7 @@ export async function loginAs(
   const terms = page.getByRole('checkbox');
   if (await terms.count()) await terms.check();
   await page.getByLabel('Digit 1').fill('123456');
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 60_000 });
   if (page.url().includes('/onboarding')) {
     await page.getByRole('radio', { name: /Both/ }).click();
     await page.getByLabel('First name').fill(name.first);

@@ -8,6 +8,9 @@ import { createRedis, type Redis } from './lib/redis';
 import { MemoryKV, RedisKV, type KV } from './lib/kv';
 import { LocalDiskStorage } from './adapters/storage';
 import { ConsoleSms } from './adapters/sms';
+import { createSocketServer } from './realtime/socket';
+import { OutboxDispatcher } from './modules/notifications/dispatcher';
+import type { Emit } from './http/context';
 
 async function main(): Promise<void> {
   const cfg = env();
@@ -27,16 +30,20 @@ async function main(): Promise<void> {
     kv = new MemoryKV();
   }
 
+  // The socket emitter only exists once the HTTP server does; routes call it late-bound.
+  let emit: Emit = () => undefined;
+  const sms = new ConsoleSms();
   const uploadDir = path.resolve(cfg.UPLOAD_DIR);
   const app = createApp({
     db,
     kv,
+    emit: (room, event, data) => emit(room, event, data),
     storage: new LocalDiskStorage(
       uploadDir,
       path.resolve(cfg.PRIVATE_UPLOAD_DIR),
       cfg.PUBLIC_API_URL,
     ),
-    sms: new ConsoleSms(),
+    sms,
     config: {
       nodeEnv: cfg.NODE_ENV,
       webOrigin: cfg.WEB_ORIGIN,
@@ -48,6 +55,17 @@ async function main(): Promise<void> {
     },
   });
   const server = createServer(app);
+  const realtime = await createSocketServer(server, {
+    db,
+    accessSecret: cfg.JWT_ACCESS_SECRET,
+    webOrigin: cfg.WEB_ORIGIN,
+    redisUrl: cfg.REDIS_URL || undefined,
+  });
+  emit = realtime.emit;
+  // Outbox → notifications + socket events. Runs in this process because the socket server lives
+  // here (no Redis needed for the demo). With REDIS_URL set it could move to worker.ts.
+  const dispatcher = new OutboxDispatcher(db, kv, sms, realtime.emit);
+  dispatcher.start(1000);
   server.listen(cfg.PORT, () => {
     logger.info(`api listening on http://localhost:${cfg.PORT}`);
     if (cfg.OTP_TEST_MODE) logger.warn('OTP_TEST_MODE is on: code 123456 works for every number');
@@ -55,6 +73,8 @@ async function main(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     logger.info(`${signal} received, shutting down`);
+    dispatcher.stop();
+    await realtime.io.close();
     server.close();
     await Promise.allSettled([db.destroy(), redis?.quit()]);
     process.exit(0);

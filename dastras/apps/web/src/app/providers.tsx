@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { ApiError } from '@/lib/api';
 import { AuthProvider } from '@/lib/auth';
+import { SocketProvider } from '@/lib/socket';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -21,7 +22,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <SocketProvider>{children}</SocketProvider>
+      </AuthProvider>
       <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );

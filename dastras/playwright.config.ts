@@ -6,6 +6,8 @@ export default defineConfig({
   // The dev server compiles pages on first hit; give assertions room under parallel load.
   expect: { timeout: 10_000 },
   fullyParallel: false,
+  // The DB is ~280 ms away; parallel browsers make money transactions slow. One at a time.
+  workers: 1,
   retries: 0,
   reporter: [['list']],
   use: {
