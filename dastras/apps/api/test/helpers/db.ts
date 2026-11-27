@@ -22,7 +22,9 @@ export async function resetDb(db: DB) {
     SELECT tablename FROM pg_tables WHERE schemaname = 'public'`.execute(db);
   const names = tables.rows.map((r) => r.tablename).filter((t) => !KEEP.has(t));
   if (names.length) {
-    await sql`TRUNCATE ${sql.join(names.map((n) => sql.table(n)))} RESTART IDENTITY CASCADE`.execute(db);
+    await sql`TRUNCATE ${sql.join(names.map((n) => sql.table(n)))} RESTART IDENTITY CASCADE`.execute(
+      db,
+    );
   }
   return seedAll(db);
 }

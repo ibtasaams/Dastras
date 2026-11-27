@@ -83,7 +83,8 @@ describe('S07 OTP rules', () => {
   it('without test mode, 123456 is just a wrong code', async () => {
     const otp = make(false);
     await otp.send(PHONE);
-    if (lastCode() !== '123456') expect(await code(otp.verify(PHONE, '123456'))).toBe('OTP_INVALID');
+    if (lastCode() !== '123456')
+      expect(await code(otp.verify(PHONE, '123456'))).toBe('OTP_INVALID');
   });
 
   it('never stores the code in plain text', async () => {
@@ -105,19 +106,33 @@ describe('access tokens', () => {
 describe('account status guards', () => {
   const { requireCanTransact, requireRole } = makeAuth(dummyDb(), 'x'.repeat(20));
   const run = (mw: typeof requireCanTransact, user: Request['user']) =>
-    new Promise<string>((resolve) => mw({ user } as Request, {} as never, (err?: unknown) => resolve(err ? (err as DomainError).code : 'next')));
+    new Promise<string>((resolve) =>
+      mw({ user } as Request, {} as never, (err?: unknown) =>
+        resolve(err ? (err as DomainError).code : 'next'),
+      ),
+    );
 
   it('LIMITED and SUSPENDED accounts cannot post or offer', async () => {
     expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'ACTIVE' })).toBe('next');
     expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'WARNED' })).toBe('next');
-    expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'LIMITED' })).toBe('ACCOUNT_LIMITED');
-    expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'SUSPENDED' })).toBe('ACCOUNT_LIMITED');
+    expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'LIMITED' })).toBe(
+      'ACCOUNT_LIMITED',
+    );
+    expect(await run(requireCanTransact, { id: 'u', roles: [], status: 'SUSPENDED' })).toBe(
+      'ACCOUNT_LIMITED',
+    );
   });
 
   it('requireRole: staff roles, with super passing everything', async () => {
-    expect(await run(requireRole('finance'), { id: 'u', roles: [], status: 'ACTIVE' })).toBe('FORBIDDEN');
-    expect(await run(requireRole('finance'), { id: 'u', roles: ['finance'], status: 'ACTIVE' })).toBe('next');
-    expect(await run(requireRole('finance'), { id: 'u', roles: ['super'], status: 'ACTIVE' })).toBe('next');
+    expect(await run(requireRole('finance'), { id: 'u', roles: [], status: 'ACTIVE' })).toBe(
+      'FORBIDDEN',
+    );
+    expect(
+      await run(requireRole('finance'), { id: 'u', roles: ['finance'], status: 'ACTIVE' }),
+    ).toBe('next');
+    expect(await run(requireRole('finance'), { id: 'u', roles: ['super'], status: 'ACTIVE' })).toBe(
+      'next',
+    );
     expect(await run(requireRole('finance'), undefined)).toBe('UNAUTHENTICATED');
   });
 });

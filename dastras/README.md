@@ -40,6 +40,13 @@ Fastest: open **http://localhost:3000/demo** and click a person (one browser or 
 
 Any new phone number also works (new accounts get Rs 100,000 of demo wallet money).
 
+## Sign-up (innovation)
+
+New numbers go through **smart onboarding**: name, date of birth (18+ only), language, sector by
+"Use my current location", and for Taskers photo, skills, experience, availability, transport and
+**Smart alerts**. It ends with the **Dastras Trust Score** (0–100, only verified signals, each next
+step one tap away), which also shows on public profiles and the Tasker dashboard.
+
 ## 90-second demo script (§25)
 
 1. **Ayesha** → _Post a task_: “Fix leaking kitchen tap”, in person, G-11, budget **Rs 2,500**.

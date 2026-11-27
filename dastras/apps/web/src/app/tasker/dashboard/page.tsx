@@ -11,6 +11,8 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, PageShell, Spinner } from '@/components/ui/field';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { PastCustomers } from '@/components/rebooking/rebooking';
+import { TrustMeter } from '@/components/onboarding/smart-onboarding';
+import type { TrustScore } from '@dastras/shared';
 
 interface TierInfo {
   tier: { name: string; rateBps: number };
@@ -62,6 +64,7 @@ function Dashboard() {
     queryKey: ['me-payouts'],
     queryFn: () => api<PayoutRow[]>('/me/payouts'),
   });
+  const trust = useQuery({ queryKey: ['me-trust'], queryFn: () => api<TrustScore>('/me/trust') });
   const e = earnings.data;
   const t = tier.data;
 
@@ -233,6 +236,16 @@ function Dashboard() {
           ))}
         </ul>
       </Card>
+
+      {trust.data && (
+        <Card className="mt-5 space-y-3">
+          <h2 className="font-semibold text-navy-700">Your Trust Score</h2>
+          <p className="text-sm text-muted">
+            Customers see this on your profile and offers. Raise it with the steps below.
+          </p>
+          <TrustMeter trust={trust.data} compact />
+        </Card>
+      )}
 
       <PastCustomers />
     </PageShell>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { completeOnboarding } from './helpers';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -49,10 +50,7 @@ test.describe('S10 post a task', () => {
     await page.getByLabel('Digit 1').fill('123456');
 
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
-    await page.getByLabel('First name').fill('Nadia');
-    await page.getByLabel('Last name').fill('Shah');
-    await page.getByLabel('Area / sector').selectOption('G-11');
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await completeOnboarding(page, { first: 'Nadia', last: 'Shah', area: 'G-11' });
 
     // Back on the review step with the draft restored
     await expect(page).toHaveURL(/\/post\?resume=1/, { timeout: 30_000 });

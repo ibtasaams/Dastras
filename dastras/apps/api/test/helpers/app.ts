@@ -1,4 +1,10 @@
-import { Kysely, DummyDriver, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from 'kysely';
+import {
+  Kysely,
+  DummyDriver,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+} from 'kysely';
 import type { Database } from '../../src/db/types';
 import type { DB } from '../../src/db/client';
 import { createApp, type AppConfig } from '../../src/http/app';

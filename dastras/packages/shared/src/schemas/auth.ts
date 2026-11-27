@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normalizePkPhone } from '../phone';
+import { SPOKEN_LANGUAGES, TRANSPORT, WEEKDAYS, ageOn } from '../trust';
 import { AREAS } from '../areas';
 
 export const PhoneSchema = z
@@ -41,6 +42,15 @@ export const UpdateMeSchema = z
     intent: z.enum(INTENTS),
     area: z.string().refine((a) => AREAS.some((x) => x.name === a), 'Pick an area from the list'),
     avatarUrl: z.string().url().max(500).nullable(),
+    /** Sign-up age gate (Airtasker: 18+). */
+    dateOfBirth: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date')
+      .refine((d) => ageOn(d) >= 18, 'You must be 18 or older to use Dastras')
+      .refine((d) => ageOn(d) <= 100, 'Check the year'),
+    /** Category slugs the user cares about (home page order, Tasker skills). */
+    interests: z.array(z.string().min(1).max(60)).max(20),
+    languages: z.array(z.enum(SPOKEN_LANGUAGES)).max(7),
     completeOnboarding: z.literal(true),
   })
   .partial();
@@ -50,6 +60,12 @@ export const TaskerSetupSchema = z.object({
   avatarUrl: z.string().url('Add a profile photo of your face').max(500),
   skills: z.array(z.string().min(1)).min(1, 'Pick at least one skill').max(12),
   bio: z.string().trim().max(1500).default(''),
+  experienceYears: z.number().int().min(0).max(60).nullable().optional(),
+  availability: z.array(z.enum(WEEKDAYS)).max(7).optional(),
+  transport: z.array(z.enum(TRANSPORT)).max(4).optional(),
+  languages: z.array(z.enum(SPOKEN_LANGUAGES)).max(7).optional(),
+  /** Create task alerts for these skills around the Tasker's area. */
+  smartAlerts: z.boolean().default(false),
 });
 export type TaskerSetupInput = z.input<typeof TaskerSetupSchema>;
 

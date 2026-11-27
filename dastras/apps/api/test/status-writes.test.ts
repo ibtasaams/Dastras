@@ -24,7 +24,10 @@ function walk(dir: string): string[] {
 export function findStatusWrites(source: string): string[] {
   const hits: string[] = [];
   const tableAlt = TABLES.join('|');
-  const start = new RegExp(`\\.(insertInto|updateTable)\\(\\s*['"\`](${tableAlt})['"\`]\\s*\\)`, 'g');
+  const start = new RegExp(
+    `\\.(insertInto|updateTable)\\(\\s*['"\`](${tableAlt})['"\`]\\s*\\)`,
+    'g',
+  );
   for (const m of source.matchAll(start)) {
     const rest = source.slice(m.index);
     const end = rest.search(/\.execute(TakeFirst(OrThrow)?)?\(/);
@@ -38,11 +41,17 @@ export function findStatusWrites(source: string): string[] {
 
 describe('status columns are only written in core/state (rule 2)', () => {
   it('the detector catches a direct status write', () => {
-    expect(findStatusWrites(`db.updateTable('tasks').set({ status: 'CLOSED' }).execute()`)).toHaveLength(1);
+    expect(
+      findStatusWrites(`db.updateTable('tasks').set({ status: 'CLOSED' }).execute()`),
+    ).toHaveLength(1);
     expect(findStatusWrites('await sql`UPDATE offers SET status = ${s}`')).toHaveLength(1);
-    expect(findStatusWrites(`db.updateTable('tasks').set({ title: 'x' }).execute()`)).toHaveLength(0);
+    expect(findStatusWrites(`db.updateTable('tasks').set({ title: 'x' }).execute()`)).toHaveLength(
+      0,
+    );
     // `where('status', …)` in a select is a read, not a write
-    expect(findStatusWrites(`db.selectFrom('tasks').where('status', '=', 'OPEN').execute()`)).toHaveLength(0);
+    expect(
+      findStatusWrites(`db.selectFrom('tasks').where('status', '=', 'OPEN').execute()`),
+    ).toHaveLength(0);
   });
 
   it('no file outside core/state writes a status column', () => {

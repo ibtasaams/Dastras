@@ -22,7 +22,16 @@ const G11 = sql`ST_SetSRID(ST_MakePoint(72.995, 33.6686), 4326)::geography`;
 
 export async function makeTask(
   db: DB,
-  p: { ownerId: string; taskerId?: string | null; status?: string; budget?: number; price?: number; fee?: number; rate?: number; disputedFrom?: string },
+  p: {
+    ownerId: string;
+    taskerId?: string | null;
+    status?: string;
+    budget?: number;
+    price?: number;
+    fee?: number;
+    rate?: number;
+    disputedFrom?: string;
+  },
 ): Promise<string> {
   const row = await db
     .insertInto('tasks')

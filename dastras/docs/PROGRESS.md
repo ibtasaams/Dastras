@@ -118,6 +118,10 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 79. Payout destinations (Easypaisa / JazzCash / IBAN) are stored as label + last 4 + a one-way fingerprint, never the full number; demo payouts still go to the mock wallet.
 80. Closing an account anonymises name/photo/bio, keeps reviews and history, revokes sessions; the phone stays (unique + format-checked) so the closed account can’t silently reopen.
 
+81. **Smart onboarding (S07/S08 innovation)**: sign-up is a 4-step wizard: about you (name, date of birth with an 18+ gate enforced by the API, optional email, app language that switches the UI at once, languages spoken) → where (“Use my current location” snaps to the nearest sector; only the sector is stored) → what brings you here (customers pick interests; Taskers fill photo, skills, years of experience, days available, transport, bio, and opt into **Smart alerts**: one task alert per skill within 10 km of their area) → **Dastras Trust Score**. The login screen recognises the mobile network from the 03xx prefix and uses the S07 split layout. Onboarding can’t complete without a date of birth.
+82. **Trust Score** (shared `trustScore`): 0–100 from signals we can check only (OTP phone, name, photo, email, CNIC badge, police badge, Tasker skills + bio, real reviews), each with its points and a link to the next step. Own view: `GET /me/trust` (onboarding end, Tasker dashboard); public number + level on profiles: `GET /users/:id/trust`.
+83. Migrations 0003 and 0004 had only been applied to the test DB; `pnpm db:migrate` now applied both to the app DB (found when adding 0004). Run `pnpm db:migrate` after pulling.
+
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.

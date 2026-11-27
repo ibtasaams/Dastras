@@ -38,6 +38,10 @@ export default function ProfilePage() {
   const [tab, setTab] = useState<'tasker' | 'customer'>('tasker');
   const [lightbox, setLightbox] = useState<string | null>(null);
 
+  const trust = useQuery({
+    queryKey: ['trust', id],
+    queryFn: () => api<{ score: number; level: string }>(`/users/${id}/trust`),
+  });
   const profile = useQuery({
     queryKey: ['profile', id],
     queryFn: () => api<PublicProfile>(`/users/${id}`),
@@ -86,7 +90,18 @@ export default function ProfilePage() {
           <Card className="flex flex-col gap-5 sm:flex-row sm:items-center">
             <Avatar src={p.avatarUrl} name={p.displayName} size={96} />
             <div className="flex-1">
-              <h1 className="text-2xl font-bold text-navy-700">{p.displayName}</h1>
+              <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold text-navy-700">
+                {p.displayName}
+                {trust.data && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-navy-700 px-3 py-1 text-xs font-semibold text-white"
+                    title="Dastras Trust Score: built only from verified signals"
+                  >
+                    <ShieldCheck className="size-3.5 text-brand-500" aria-hidden />
+                    Trust {trust.data.score} · {trust.data.level}
+                  </span>
+                )}
+              </h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 {p.areaText && (
                   <span className="inline-flex items-center gap-1">

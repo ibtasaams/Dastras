@@ -13,3 +13,4 @@ export * from './schemas/money';
 export * from './schemas/changes';
 export * from './schemas/alerts';
 export * from './geohash';
+export * from './trust';

@@ -19,12 +19,7 @@ export async function loginAs(
   await page.getByLabel('Digit 1').fill('123456');
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 60_000 });
   if (page.url().includes('/onboarding')) {
-    await page.getByRole('radio', { name: /Both/ }).click();
-    await page.getByLabel('First name').fill(name.first);
-    await page.getByLabel('Last name').fill(name.last);
-    await page.getByLabel('Area / sector').selectOption('G-10');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.waitForURL(/tasker\/setup/, { timeout: 30_000 });
+    await completeOnboarding(page, { ...name, area: 'G-10', finish: false });
   }
   return { ctx, page };
 }
@@ -114,3 +109,20 @@ export const PNG_1PX = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** Smart onboarding (S08): about you → where → what brings you here → Trust Score. */
+export async function completeOnboarding(
+  page: Page,
+  o: { first: string; last: string; area: string; finish?: boolean },
+) {
+  await page.getByLabel('First name').fill(o.first);
+  await page.getByLabel('Last name').fill(o.last);
+  await page.getByLabel('Date of birth').fill('1996-05-14');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByLabel('Area / sector').selectOption(o.area);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('radio', { name: /Get things done/ }).click();
+  await page.getByRole('button', { name: 'Create my profile' }).click();
+  await page.getByText('Your Dastras Trust Score').waitFor({ timeout: 30_000 });
+  if (o.finish !== false) await page.getByRole('button', { name: 'Post my first task' }).click();
+}

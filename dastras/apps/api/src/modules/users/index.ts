@@ -22,6 +22,7 @@ import { DomainError } from '../../core/errors';
 import type { UsersTable } from '../../db/types';
 import type { Updateable } from 'kysely';
 import { loadSessionUser } from './serialize';
+import { createSmartAlerts, userTrust } from './trust';
 import { getPublicProfile, getPublicReviews } from './profile';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -33,6 +34,20 @@ const DEFAULT_SMS = new Set(['payments', 'account']);
 export function usersRouter(ctx: Ctx): Router {
   const { db, auth } = ctx;
   const router = Router();
+
+  // Sign-up Trust Score (own, with next steps) and the public number on profiles.
+  router.get(
+    '/me/trust',
+    auth.requireAuth,
+    ah(async (req, res) => void res.json(await userTrust(db, req.user!.id))),
+  );
+  router.get(
+    '/users/:id/trust',
+    ah(async (req, res) => {
+      const t = await userTrust(db, uuid.parse(req.params.id));
+      res.json({ score: t.score, level: t.level });
+    }),
+  );
 
   router.get(
     '/me',
@@ -54,6 +69,9 @@ export function usersRouter(ctx: Ctx): Router {
       if (input.locale !== undefined) set.locale = input.locale;
       if (input.intent !== undefined) set.intent = input.intent;
       if (input.avatarUrl !== undefined) set.avatar_url = input.avatarUrl;
+      if (input.dateOfBirth !== undefined) set.date_of_birth = input.dateOfBirth;
+      if (input.interests !== undefined) set.interests = input.interests;
+      if (input.languages !== undefined) set.languages = input.languages;
       if (input.area !== undefined) {
         const area = findArea(input.area)!;
         set.area_text = `${area.name}, ${area.city}`;
@@ -63,12 +81,19 @@ export function usersRouter(ctx: Ctx): Router {
       if (input.completeOnboarding) {
         const current = await db
           .selectFrom('users')
-          .select(['first_name', 'last_name', 'area_text'])
+          .select(['first_name', 'last_name', 'area_text', 'date_of_birth'])
           .where('id', '=', req.user!.id)
           .executeTakeFirstOrThrow();
         const first = set.first_name ?? current.first_name;
         const last = set.last_name ?? current.last_name;
         const area = set.area_text ?? current.area_text;
+        if (!(set.date_of_birth ?? current.date_of_birth)) {
+          throw new DomainError(
+            'ONBOARDING_INCOMPLETE',
+            'Add your date of birth (you must be 18 or older).',
+            422,
+          );
+        }
         if (!first || !last || !area) {
           throw new DomainError(
             'ONBOARDING_INCOMPLETE',
@@ -108,12 +133,22 @@ export function usersRouter(ctx: Ctx): Router {
             user_id: userId,
             bio: input.bio,
             skills: input.skills,
+            experience_years: input.experienceYears ?? null,
+            availability: input.availability ?? [],
+            transport: input.transport ?? [],
+            languages: input.languages ?? [],
             setup_completed_at: new Date(),
           })
           .onConflict((oc) =>
             oc.column('user_id').doUpdateSet({
               bio: input.bio,
               skills: input.skills,
+              ...(input.experienceYears !== undefined
+                ? { experience_years: input.experienceYears }
+                : {}),
+              ...(input.availability ? { availability: input.availability } : {}),
+              ...(input.transport ? { transport: input.transport } : {}),
+              ...(input.languages ? { languages: input.languages } : {}),
               setup_completed_at: sql`COALESCE(tasker_profiles.setup_completed_at, now())`,
             }),
           )
@@ -131,6 +166,7 @@ export function usersRouter(ctx: Ctx): Router {
           })
           .where('id', '=', userId)
           .execute();
+        if (input.smartAlerts) await createSmartAlerts(trx, userId, input.skills);
       });
       res.json(await loadSessionUser(db, userId));
     }),

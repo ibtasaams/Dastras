@@ -49,6 +49,9 @@ export interface UsersTable {
   last_seen_at: NullableTimestamp;
   created_at: CreatedAt;
   updated_at: Timestamp;
+  date_of_birth: string | null;
+  interests: Generated<string[]>;
+  languages: Generated<string[]>;
 }
 
 export interface TaskerProfilesTable {
@@ -66,6 +69,8 @@ export interface TaskerProfilesTable {
   setup_completed_at: NullableTimestamp;
   created_at: CreatedAt;
   updated_at: Timestamp;
+  experience_years: number | null;
+  availability: Generated<string[]>;
 }
 
 export interface UserStatsTable {

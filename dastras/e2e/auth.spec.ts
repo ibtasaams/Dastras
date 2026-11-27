@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { completeOnboarding } from './helpers';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -27,11 +28,7 @@ test.describe('S07 → S08 sign-up', () => {
     await page.getByLabel('Digit 1').fill('123456');
 
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 30_000 });
-    await page.getByRole('radio', { name: /Get things done/ }).click();
-    await page.getByLabel('First name').fill('Hina');
-    await page.getByLabel('Last name').fill('Raza');
-    await page.getByLabel('Area / sector').selectOption('F-7');
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await completeOnboarding(page, { first: 'Hina', last: 'Raza', area: 'F-7' });
 
     await expect(page).toHaveURL(/\/post/, { timeout: 30_000 });
     await expect(page.getByRole('button', { name: /Hina/ })).toBeVisible();
