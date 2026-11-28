@@ -16,6 +16,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/use-debounced';
 import { Button } from '@/components/ui/button';
 import { Field, Spinner, Textarea, inputClass } from '@/components/ui/field';
+import { FairPrice, usePriceBand } from './fair-price';
 import { Dialog } from '@/components/ui/dialog';
 
 const CONTACT_HINT = /(\d[\s.\-]?){7,}|@\w|https?:|www\.|whats\s?app|insta|facebook/i;
@@ -39,6 +40,7 @@ export function OfferSheet({
   task: TaskDetail;
   mine: OfferDTO | null;
 }) {
+  const band = usePriceBand(task);
   const qc = useQueryClient();
   const [amount, setAmount] = useState(
     mine ? String(mine.amount / 100) : String(task.budget / 100),
@@ -117,6 +119,8 @@ export function OfferSheet({
             />
           </div>
         </Field>
+
+        {band.data && valid && <FairPrice amount={Number(amount) * 100} band={band.data} />}
 
         <div
           id="you-receive"

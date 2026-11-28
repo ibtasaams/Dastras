@@ -32,6 +32,7 @@ import {
   inputClass,
 } from '@/components/ui/field';
 import { PinPickerMap } from '@/components/map';
+import { VoiceTask } from '@/components/tasks/voice-task';
 
 const DRAFT_KEY = 'dastras:post-draft';
 const STEPS = ['Title & date', 'Location', 'Details', 'Budget', 'Review'] as const;
@@ -384,6 +385,33 @@ export function PostWizard() {
       <Card className="space-y-5">
         {step === 0 && (
           <>
+            {categories && !editId && (
+              <VoiceTask
+                categories={categories}
+                onFill={(t) =>
+                  setD((prev) => ({
+                    ...prev,
+                    title: t.title || prev.title,
+                    details: prev.details || t.details,
+                    ...(t.categoryId ? { categoryId: t.categoryId, categoryPicked: true } : {}),
+                    ...(t.area
+                      ? {
+                          city: t.area.city,
+                          area: t.area.name,
+                          lat: t.area.lat,
+                          lng: t.area.lng,
+                          isOnline: false,
+                        }
+                      : t.isOnline
+                        ? { isOnline: true }
+                        : {}),
+                    ...(t.dueDate ? { dateType: 'on' as const, dueDate: t.dueDate } : {}),
+                    ...(t.timeOfDay ? { timeOfDay: t.timeOfDay } : {}),
+                    ...(t.budget ? { budget: String(t.budget) } : {}),
+                  }))
+                }
+              />
+            )}
             <Field
               label="In a few words, what do you need done?"
               htmlFor="title"

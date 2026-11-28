@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Card, Spinner } from '@/components/ui/field';
 import { AdminTitle } from '@/components/admin/ui';
+import { AdminAnalytics } from '@/components/admin/analytics';
 
 interface Overview {
   postedToday: number;
@@ -106,6 +107,9 @@ export default function AdminOverview() {
           hint="cancelled after assignment ÷ assigned"
         />
         <Tile label="Dispute rate" value={pct(o.disputeRate)} hint="disputes ÷ assigned" />
+      </div>
+      <div className="mt-8">
+        <AdminAnalytics />
       </div>
     </>
   );

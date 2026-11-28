@@ -18,6 +18,7 @@ import { changesRouter } from './changes';
 import { invitesRouter } from './invites';
 import { rebookingRouter } from './rebooking';
 import { accountRouter } from './account';
+import { trackingRouter } from './tracking';
 
 /**
  * Mount points under /api/v1. Most modules own several top-level paths (§22: /tasks, /me/tasks,
@@ -43,5 +44,6 @@ export function moduleRouters(deps: Ctx): [string, Router][] {
     ['/', invitesRouter(deps)],
     ['/', rebookingRouter(deps)],
     ['/', accountRouter(deps)],
+    ['/', trackingRouter(deps)],
   ];
 }

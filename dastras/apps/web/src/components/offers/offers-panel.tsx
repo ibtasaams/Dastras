@@ -24,6 +24,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, Spinner, Textarea, inputClass } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { RatingLine, Stars } from '@/components/ui/stars';
+import { FairPrice, usePriceBand } from './fair-price';
 import { OfferSheet } from './offer-sheet';
 
 const SORT_LABEL = { recommended: 'Recommended', price: 'Price (low → high)', rating: 'Rating' };
@@ -97,6 +98,7 @@ function OfferCard({
   task: TaskDetail;
   onOpenProfile: () => void;
 }) {
+  const band = usePriceBand(task);
   const qc = useQueryClient();
   const [replying, setReplying] = useState(false);
   const [body, setBody] = useState('');
@@ -170,6 +172,7 @@ function OfferCard({
             </div>
             <div className="text-end">
               <p className="text-xl font-bold text-navy-700">{formatRs(offer.amount)}</p>
+              {band.data && <FairPrice amount={offer.amount} band={band.data} compact />}
               {expiresIn(offer.expiresAt) && (
                 <p
                   className={cn(

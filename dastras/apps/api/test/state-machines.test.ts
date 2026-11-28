@@ -268,6 +268,55 @@ describeDb('§16 transitions against the database', () => {
           .executeTakeFirstOrThrow();
         return { id: r.id, user: tasker };
       }
+      case 'moderation_flags': {
+        const r = await db
+          .insertInto('moderation_flags')
+          .values({
+            target_type: 'user',
+            target_id: owner,
+            rule: 'pk_mobile',
+            excerpt: '[hidden]',
+            status: anyStatus,
+          } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { id: r.id, user: owner };
+      }
+      case 'reports': {
+        const r = await db
+          .insertInto('reports')
+          .values({
+            reporter_id: owner,
+            target_type: 'user',
+            target_id: tasker,
+            reason: 'spam',
+            status: anyStatus,
+          } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { id: r.id, user: owner };
+      }
+      case 'refunds': {
+        const r = await db
+          .insertInto('refunds')
+          .values({
+            user_id: owner,
+            amount: rupees(500),
+            destination: 'credit',
+            status: anyStatus,
+          } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { id: r.id, user: owner };
+      }
+      case 'support_tickets': {
+        const r = await db
+          .insertInto('support_tickets')
+          .values({ subject: 'Test', body: 'Test ticket', status: anyStatus } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { id: r.id, user: owner };
+      }
       default:
         throw new Error(`no fixture for ${m.table}`);
     }

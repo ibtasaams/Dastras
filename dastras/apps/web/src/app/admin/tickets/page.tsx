@@ -23,6 +23,7 @@ const SOURCE: Record<string, string> = {
   dispute_sla: 'Dispute SLA',
   ledger_reconcile: 'Ledger check',
   contact_us: 'Contact us',
+  safety: '🚨 Safety report',
 };
 
 /** A10 · Support tickets (minimal): raised by §20 jobs and users. */

@@ -122,6 +122,11 @@ rounded cards) is now the app's Tailwind theme (`apps/web/src/app/globals.css`).
 82. **Trust Score** (shared `trustScore`): 0–100 from signals we can check only (OTP phone, name, photo, email, CNIC badge, police badge, Tasker skills + bio, real reviews), each with its points and a link to the next step. Own view: `GET /me/trust` (onboarding end, Tasker dashboard); public number + level on profiles: `GET /users/:id/trust`.
 83. Migrations 0003 and 0004 had only been applied to the test DB; `pnpm db:migrate` now applied both to the app DB (found when adding 0004). Run `pnpm db:migrate` after pulling.
 
+84. **Voice-to-Task** (S10): the browser's speech recognition (Chrome/Edge, `ur-PK` or `en-PK`) or one typed sentence goes through `parseSpokenTask` (shared, pure rules, no AI service): category from our keywords, sector (“G 11” → G-11), day words (aaj/kal/parson, Urdu script too), time of day, budget (2000, 2k, “do hazar”, Urdu digits; sector numbers are never read as money). It only pre-fills; the user checks every field. Note: Chrome sends the audio to its own speech service; typing works everywhere.
+85. **Fair Price Meter**: offer cards (Customer) and the offer sheet (Tasker) place the amount against the §19.9 band for that category + city: market p25–p75 when ≥ 20 accepted offers exist, else the category guide (labelled as such). < 0.9×low = below usual, > 1.1×high = above usual.
+86. **Live job tracker + safety**: the assigned Tasker posts on the way (with ETA) → arrived → started; stored insert-only in `job_updates` (never the task status), shown live to the Customer (socket refetch + system message + notification). Customers get “Share with family” (WhatsApp text, no address) and “Safety help” (tel:15 + an URGENT support ticket, source `safety`, in A10).
+87. **Admin analytics** (A01): 30 PKT days of money paid in (task + increases), Dastras revenue (ledger revenue:* lines), take rate, posted → assigned, and top categories. Single-series SVG bar charts with hover values and a screen-reader table.
+
 ## Known gaps
 
 - `/api/v1/health` has only been tested with injected fakes. A live check needs `DATABASE_URL` + `REDIS_URL` in `apps/api/.env`.

@@ -610,6 +610,15 @@ export interface TaskAlertsTable {
   created_at: CreatedAt;
 }
 
+export interface JobUpdatesTable {
+  id: Generated<string>;
+  task_id: string;
+  stage: 'on_the_way' | 'arrived' | 'started';
+  eta_minutes: number | null;
+  created_by: string;
+  created_at: CreatedAt;
+}
+
 export interface NotificationsTable {
   id: Generated<string>;
   user_id: string;
@@ -685,6 +694,7 @@ export interface Database {
   audit_log: AuditLogTable;
   support_tickets: SupportTicketsTable;
   task_alerts: TaskAlertsTable;
+  job_updates: JobUpdatesTable;
   notifications: NotificationsTable;
   notification_prefs: NotificationPrefsTable;
   outbox: OutboxTable;

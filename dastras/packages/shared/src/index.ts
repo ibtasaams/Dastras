@@ -14,3 +14,4 @@ export * from './schemas/changes';
 export * from './schemas/alerts';
 export * from './geohash';
 export * from './trust';
+export * from './voice-task';

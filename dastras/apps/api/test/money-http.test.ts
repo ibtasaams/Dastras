@@ -279,6 +279,7 @@ describeDb('Phase 5: Protected Payment, release, payout, reviews', () => {
     const sent = await request(app)
       .post('/api/v1/admin/payouts/run')
       .set(as('admin'))
+      .set('Idempotency-Key', `run-after-verify-${Date.now()}`)
       .send({ reason: 'test run' })
       .expect(200);
     expect(sent.body.sent).toBeGreaterThanOrEqual(1);

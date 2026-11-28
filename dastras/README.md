@@ -47,6 +47,16 @@ New numbers go through **smart onboarding**: name, date of birth (18+ only), lan
 **Smart alerts**. It ends with the **Dastras Trust Score** (0–100, only verified signals, each next
 step one tap away), which also shows on public profiles and the Tasker dashboard.
 
+## Standout features to show judges
+
+1. **Voice-to-Task**: on _Post a task_, tap the mic and say “kal subah G-11 mein nalka theek karna
+   hai, 2000 tak” (or type it). Category, area, date, time and budget fill in.
+2. **Fair Price Meter**: every offer shows _Fair / Below usual / Above usual_ against real prices.
+3. **Live job tracker + safety**: Tasker taps _On my way → Arrived → Start_; the Customer sees it
+   live and can _Share with family_ or get _Safety help_ (call 15 / urgent report).
+4. **Trust Score** after sign-up and on every profile; **Smart alerts** for Taskers.
+5. **Admin analytics**: money in, revenue, take rate, demand and top categories.
+
 ## 90-second demo script (§25)
 
 1. **Ayesha** → _Post a task_: “Fix leaking kitchen tap”, in person, G-11, budget **Rs 2,500**.

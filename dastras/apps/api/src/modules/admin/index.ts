@@ -4,6 +4,7 @@
  * /credits · A11 /audit · A02 /users
  */
 import { Router } from 'express';
+import { dailyAnalytics, topCategories } from './analytics';
 import { z } from 'zod';
 import type { Ctx } from '../../http/context';
 import { ah } from '../../core/auth';
@@ -425,6 +426,37 @@ export function adminRouter(ctx: Ctx): Router {
         reason: body.reason,
       });
       res.status(204).end();
+    }),
+  );
+
+  // A01 analytics: 30 days of money, revenue and demand (charts on the overview page)
+  router.get(
+    '/analytics',
+    ah(async (_req, res) => {
+      const days = await dailyAnalytics(db);
+      const cats = await topCategories(db);
+      const rows = days.rows;
+      const sum = (k: 'gmv' | 'revenue' | 'posted' | 'assigned') =>
+        rows.reduce((a, r) => a + Number(r[k]), 0);
+      const gmv = sum('gmv');
+      const revenue = sum('revenue');
+      res.json({
+        days: rows.map((r) => ({
+          day: r.day,
+          gmv: Number(r.gmv),
+          revenue: Number(r.revenue),
+          posted: r.posted,
+          assigned: r.assigned,
+        })),
+        totals: {
+          gmv,
+          revenue,
+          takeRateBps: gmv ? Math.round((revenue / gmv) * 10_000) : 0,
+          posted: sum('posted'),
+          assigned: sum('assigned'),
+        },
+        topCategories: cats.rows,
+      });
     }),
   );
 

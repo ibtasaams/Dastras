@@ -23,6 +23,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { RatingLine } from '@/components/ui/stars';
 import { DisputeDialog } from './dispute-dialog';
 import { ChangeBanners, NeedAChange } from './change-requests';
+import { JobTracker } from './job-tracker';
 
 const STEPS = ['Assigned', 'Payment held', 'Payment requested', 'Released'] as const;
 
@@ -50,6 +51,7 @@ export function AssignedPanel({ task }: { task: TaskDetail }) {
   return (
     <div className="space-y-6">
       <ChangeBanners task={task} />
+      <JobTracker task={task} />
       <Card className="space-y-5">
         <ol className="grid grid-cols-4 gap-2" aria-label="Payment progress">
           {STEPS.map((s, i) => (
