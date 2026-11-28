@@ -100,7 +100,7 @@ flowchart LR
   MW --> PG
 ```
 
-Rules the code enforces (see `CLAUDE.md`): money is integer paisa; status columns change only
+Rules the code enforces: money is integer paisa; status columns change only
 through `core/state` (a test fails otherwise); the ledger is double-entry, insert-only and checked
 to sum to zero both in code and by a deferred DB trigger; money endpoints need an
 `Idempotency-Key`; fees are locked on the task at assignment; contact details are masked before
